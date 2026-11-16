@@ -44,3 +44,8 @@ Env: study-tutor/.env.local has OPENROUTER_API_KEY + OPENROUTER_MODEL=openrouter
 
 ## Log (continued)
 - 2026-11-16: baseline done. Starting OpenRouter + optional-DB backend work.
+
+## Manager handoff (2026-11-16, after round 5)
+- Round 5 (commits 0861210..9c603a8) fixed: inline KaTeX in headings, one shared ModelPicker, compact mobile header, thresholded RAG citations, aligned reading column, aborted history fetch. Manager opened chat-d.png and chat-mobile.png: desktop clean; mobile display math overflows right edge.
+- 4f02cdd: UNVERIFIED checkpoint of normalizeMarkdown guards (round 5 crashed before testing).
+- NEXT (round 6), in order: (1) mobile .katex-display overflow-x:auto + normalize-test for 4f02cdd guards; (2) DB optional (no pg pool without DATABASE_URL); (3) dashboard: remove fake stats, real localStorage progress or honest zeros; (4) landing page instead of redirect. Then: chapters/flashcards/study-plan verified desktop+mobile (real AI plan), polish, build/lint, full .qa/e2e.mjs.
