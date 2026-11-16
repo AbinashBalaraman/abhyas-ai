@@ -104,7 +104,7 @@ async function runPass(browser, opts) {
   return { tag, before, after, overflow, consoleErrors };
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ headless: process.env.INSTABOX_HEADLESS !== '0' });
 const report = [];
 try {
   report.push(await runPass(browser, {

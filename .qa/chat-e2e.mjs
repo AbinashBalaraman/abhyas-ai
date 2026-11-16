@@ -15,7 +15,7 @@ const QUESTIONS = [
   { tag: 'chat-d', q: 'Explain your answer to the previous question in one line.' },
 ];
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ headless: process.env.INSTABOX_HEADLESS !== '0' });
 const consoleErrors = [], failedRequests = [];
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)); });
