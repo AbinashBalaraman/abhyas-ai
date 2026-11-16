@@ -123,3 +123,9 @@ Thumbs.db
 
 !.qa/e2e.mjs
 !.qa/PROGRESS.md
+
+.qa/shots/
+.qa/*.log
+.qa/*.pid
+.qa/screenshots-baseline/
+.qa/baseline-report.json

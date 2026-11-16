@@ -1,0 +1,46 @@
+# Abhyas AI Overhaul — PROGRESS
+
+Branch: overhaul. App: study-tutor (Next.js 16, port originally 8000 -> change to 3100 per task).
+Env: study-tutor/.env.local has OPENROUTER_API_KEY + OPENROUTER_MODEL=openrouter/free only. No DATABASE_URL, GEMINI, OPENCODE keys.
+
+## Baseline audit (before changes, 2026-11-16)
+- [ ] npm install + run + playwright audit of every route (TODO next)
+- Code-read findings:
+  - src/lib/ai/core/gateway.ts: Gemini/OpenCode only; no keys -> returns FAKE canned "Regarding ... Would you like..." (TIER3_SAFE_FALLBACK). Must replace with OpenRouter, clear error on failure.
+  - src/lib/ai/llm.ts (study-plan): OpenCode/Gemini only; no keys -> canned "All AI channels busy". Must use OpenRouter. Dead options: ollama/mistral in UI never implemented.
+  - src/lib/ai/workers/examIntelWorker.ts: own Gemini/OpenCode fetch duplicating gateway; no keys -> generic filler. Route through OpenRouter helper.
+  - src/lib/ai/search/unifiedSearch.ts: Gemini/Brave keyed tiers dead without keys; falls to DuckDuckGo keyless (weak but real). Keep as optional; no fake.
+  - src/lib/db/index.ts: `new Pool({connectionString: undefined})` at import; pg will try localhost defaults and may hang/timeout on every chat/progress call. No DATABASE_URL => must be optional, fast-fail, in-memory/local fallbacks. getChapters reads ../books from disk (104 md files excl practice sets) - real data.
+  - src/app/api/progress/route.ts: returns HARDCODED fake defaults (24 chapters, 8 quizzes, weakAreas, 28%, fake weekly chart) when DB empty. Dashboard therefore shows fake stats. Fix: honest zeros + localStorage/local persistence, label source.
+  - Model pickers lie & desync: Sidebar values (deepseek-free/gemini/mimo-free/ollama/mistral) != Chat values (deepseek-v4-flash-free/...); Sidebar dispatches 'modelChanged' event Chat never listens to; Study-plan picker again different set. All point at non-existent providers.
+  - Home (src/app/page.tsx): bare redirect to /chat - no landing page.
+  - Layout/Sidebar: fixed w-64 sidebar, no mobile nav => 390px viewport unusable. Body h-screen overflow-hidden + pages min-h-screen => nested scroll/cutoff risk on chapters/flashcards/study-plan/dashboard.
+  - MarkdownRenderer: normalize \(...\) -> $$$1$$ (broken inline math, should be $...$); block code returns <div> inside <pre> context; needs audit.
+  - Chat page: initial model 'deepseek-free' matches no <option>; loading label "Running RAG Query..." static; error path renders exception as AI message (ok-ish but check).
+  - src/lib/ai/core/toolEngine.ts imports 'zod' not in package.json deps (transitive only) and is used nowhere (dead). generalChatWorker also unused (supervisor never registers it).
+  - Flashcards API: 17 hardcoded cards (real curated content, limited deck). Keep but describe honestly.
+
+## Plan
+1. npm install, run baseline, playwright screenshot audit all routes desktop+mobile, log console/network errors.
+2. OpenRouter layer: new src/lib/ai/openrouter.ts (chat completions, Bearer+Referer+X-Title, max_tokens>=2000, null-content+reasoning handling, 1 retry, timeout, clear error type). Rewrite gateway.ts + llm.ts on it; examIntelWorker via same helper. Keep Gemini/OpenCode only if env-gated? Task: keep simple, remove dead tiers if nothing depends - they are only in those files. Remove Gemini/OpenCode/ollama/mistral code paths, keep DuckDuckGo keyless search fallback.
+3. DB optional: lazy pool only if DATABASE_URL, 2s timeout, in-memory fallback for chat history/progress (session Map + localStorage on client for progress). Progress API honest defaults.
+4. Fix pickers to single truthful source (OPENROUTER_MODEL + a couple of real OpenRouter model ids user can type? Keep simple: show configured model, allow choosing among openrouter/free + a few known OpenRouter ids, all routed same endpoint).
+5. Responsive layout + home landing page + polish (spacing/typography/empty/loading/error states, KaTeX).
+6. Browser-verify chat end-to-end (math, reasoning, GK, multi-turn follow-up) with screenshots.
+7. npm run build + lint pass. .qa/e2e.mjs committed, screenshots gitignored.
+
+## Log
+- 2026-11-16: branch overhaul created, code audit done. Next: install + baseline run.
+
+## Baseline browser audit (before changes)
+- All 6 routes return 200 on desktop; desktop looks decent (dark theme).
+- Mobile (390px): BROKEN everywhere - fixed w-64 sidebar eats ~60% width, headings/inputs cut off (see screenshots-baseline/*-mobile.png).
+- Chat POST: returns FAKE canned fallback in 25ms, no LLM call ("Regarding ... Would you like to explore..."). Confirmed via curl.
+- Dashboard: shows FAKE 24 chapters / 8 sets / 28% / fake weekly chart / fake weak areas (screenshot _dashboard-desktop.png).
+- Emoji nav icons render as tofu boxes in headless Chromium (no emoji font) - replacing with SVG icons.
+- Sidebar model select truncated; three pickers disagree with each other.
+- Flashcards (17 cards) and Chapters (103 real chapters from books/) load with real data.
+- DB: pg pool tries localhost:5432, ECONNREFUSED spam in logs (~400ms per progress call), but app does not crash.
+
+## Log (continued)
+- 2026-11-16: baseline done. Starting OpenRouter + optional-DB backend work.
