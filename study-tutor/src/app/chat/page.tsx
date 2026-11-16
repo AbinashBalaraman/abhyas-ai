@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
 import { getStoredModel } from '@/lib/ai/models';
+import { PlusIcon } from '@/components/icons';
 
 interface ChatMessage {
   role: 'user' | 'ai';
@@ -115,25 +116,27 @@ export default function ChatPage() {
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-slate-950 text-slate-100 p-4 sm:p-6">
-      {/* Header Panel */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800 mb-4 shrink-0">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
+      {/* Header Panel — single compact row on mobile: title + New-chat icon
+          button. Subtitle collapses on small screens and the model picker
+          lives in the mobile drawer (shared ModelPicker), so the chat is
+          not pushed down by stacked rows. */}
+      <div className="flex flex-row items-center justify-between gap-3 pb-3 sm:pb-4 border-b border-slate-800 mb-3 sm:mb-4 shrink-0">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-2xl md:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent truncate">
             AI Study Tutor
           </h1>
-          <p className="text-sm text-slate-400 mt-1">Exam prep powered by OpenRouter, grounded in the chapter library</p>
+          <p className="hidden sm:block text-sm text-slate-400 mt-1">Exam prep powered by OpenRouter, grounded in the chapter library</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Model picker lives in the sidebar / mobile drawer (shared ModelPicker). */}
-          <button
-            onClick={handleClearHistory}
-            className="text-xs text-slate-500 hover:text-slate-300 transition-colors border border-slate-800 rounded-lg px-2.5 py-1.5"
-            title="Start a new chat session"
-          >
-            New chat
-          </button>
-        </div>
+        <button
+          onClick={handleClearHistory}
+          aria-label="New chat"
+          className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors border border-slate-800 rounded-lg px-2.5 py-1.5 shrink-0"
+          title="Start a new chat session"
+        >
+          <PlusIcon className="w-4 h-4" />
+          <span className="hidden sm:inline">New chat</span>
+        </button>
       </div>
 
       {aiConfigured === false && (

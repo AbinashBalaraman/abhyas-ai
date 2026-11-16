@@ -86,6 +86,10 @@ export function TargetIcon(props: IconProps) {
   </>);
 }
 
+export function PlusIcon(props: IconProps) {
+  return base(props, <path d="M12 5v14M5 12h14" />);
+}
+
 export function BoltIcon(props: IconProps) {
   return base(props, <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H13L13 2z" />);
 }
