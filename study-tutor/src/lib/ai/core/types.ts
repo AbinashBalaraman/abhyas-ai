@@ -21,6 +21,7 @@ export interface WebSource {
   snippet: string;
   provider: string;
   content?: string;
+  publishedDate?: string;
 }
 
 export interface AgentContext {

@@ -29,14 +29,60 @@ function check(name, ok, detail = '') {
 
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December';
 const DATE_RE = new RegExp(`\\b(?:\\d{1,2}\\s+(?:${MONTHS})\\w*\\,?\\s+20\\d{2}|(?:${MONTHS})\\w*\\s+\\d{1,2}\\,?\\s+20\\d{2}|(?:${MONTHS})\\w*\\s+20\\d{2}|20\\d{2}-\\d{2}-\\d{2}|\\d{1,2}\\/\\d{1,2}\\/20\\d{2})\\b`, 'gi');
+
+const MONTH_NUM = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+};
+const MON = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+const RANGE = '(?:\\s*(?:to|through|[-–—])\\s*(\\d{1,2}))?';
+
+/** Canonicalize every date in a text to YYYY-MM-DD / YYYY-MM, including
+ *  ranges like "November 4 to 7, 2026" and "4–7 November 2026", so that a
+ *  sourced date counts as sourced regardless of day/month word order. */
+function canonicalDates(text) {
+  const set = new Set();
+  const num = (m) => MONTH_NUM[m.slice(0, 3).toLowerCase()];
+  const add = (y, m, d) => set.add(`${y}-${String(m).padStart(2, '0')}${d ? '-' + String(d).padStart(2, '0') : ''}`);
+  let re = new RegExp(`\\b(${MON})\\.?\\s+(\\d{1,2})${RANGE}[, ]+\\s*(20\\d{2})\\b`, 'gi');
+  for (const m of text.matchAll(re)) { add(m[4], num(m[1]), m[2]); if (m[3]) add(m[4], num(m[1]), m[3]); }
+  re = new RegExp(`\\b(\\d{1,2})${RANGE}\\s+(${MON})\\.?,?\\s+(20\\d{2})\\b`, 'gi');
+  for (const m of text.matchAll(re)) { add(m[4], num(m[3]), m[1]); if (m[2]) add(m[4], num(m[3]), m[2]); }
+  // "August and September 2026" shares one year across two month names.
+  re = new RegExp(`\\b(${MON})\\.?\\s+(?:and|&|to|[-–—])\\s+(${MON})\\.?\\s+(20\\d{2})\\b`, 'gi');
+  for (const m of text.matchAll(re)) { add(m[3], num(m[1]), null); add(m[3], num(m[2]), null); }
+  re = new RegExp(`\\b(${MON})\\.?\\s+(20\\d{2})\\b`, 'gi');
+  for (const m of text.matchAll(re)) add(m[2], num(m[1]), null);
+  re = /\b(20\d{2})-(\d{2})-(\d{2})\b/g;
+  for (const m of text.matchAll(re)) add(m[1], Number(m[2]), Number(m[3]));
+  re = /\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/g;
+  for (const m of text.matchAll(re)) add(m[3], Number(m[1]), Number(m[2]));
+  return set;
+}
+
 // Today's date is injected by the system prompt ("CURRENT REAL-WORLD DATE")
 // and is allowed even though no search result contains it.
 const now = new Date();
-const TODAY = [
-  now.toISOString().slice(0, 10),
-  now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
-  now.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }),
-];
+const TODAY_DATES = canonicalDates(
+  `${now.toISOString().slice(0, 10)} ${now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`
+);
+
+// A shown source must not be an obvious false friend of an exam acronym
+// (US Social Security, Scottsdale College, dictionaries, etc.).
+const JUNK_HOST = /(^|\.)(ssa\.gov|scottsdalecc\.edu|servicespring\.com|sscunderground\.com|dictionary\.cambridge\.org|cambridge\.org|merriam-webster\.com|thefreedictionary\.com|baike\.baidu\.com|iciba\.com|current\.com|colorado\.edu)(\/|$)/i;
+const EXAM_TOKENS = ['ssc', 'cgl', 'chsl', 'upsc', 'ibps', 'rrb', 'ntpc', 'probationary officer', 'staff selection commission', 'railway recruitment'];
+
+function irrelevantReason(link, question) {
+  let host = '';
+  try { host = new URL(link.href).hostname.replace(/^www\./, ''); } catch { return 'unparseable URL'; }
+  if (JUNK_HOST.test(host)) return `junk domain ${host}`;
+  const q = (question || '').toLowerCase();
+  const identity = EXAM_TOKENS.filter((t) => q.includes(t));
+  if (identity.length === 0) return null; // control concept question
+  const hay = `${link.text} ${link.href}`.toLowerCase();
+  if (!identity.some((t) => hay.includes(t))) return `off-topic source ${host}`;
+  return null;
+}
 
 async function ask(browser, vp, spec, skipIfDone) {
   if (skipIfDone && spec.tag === 'nosearch') return;
@@ -64,7 +110,9 @@ async function ask(browser, vp, spec, skipIfDone) {
     try { await page.locator('[aria-label="Loading"]').waitFor({ state: 'visible', timeout: 8000 }); } catch {}
     try { await page.locator('[aria-label="Loading"]').waitFor({ state: 'detached', timeout: 150000 }); } catch {}
     await page.waitForTimeout(1000);
-    if (api && typeof api.response === 'string' && api.response.trim()) break; // one retry allowed
+    // A 19-char fragment ("Based on the latest") is effectively an empty free-
+    // model answer — retry it just like a blank one (one retry, as allowed).
+    if (api && typeof api.response === 'string' && api.response.trim().length > 40) break;
   }
 
   const answer = (await page.locator('.prose-container').last().innerText()).trim();
@@ -75,8 +123,13 @@ async function ask(browser, vp, spec, skipIfDone) {
   const sources = Array.isArray(api?.webSources) ? api.webSources : [];
   const sourceText = sources.map((s) => `${s.title} ${s.url} ${s.snippet || ''} ${s.content || ''}`).join('\n');
   const dates = answer.match(DATE_RE) || [];
-  const invented = dates.filter((d) =>
-    !sourceText.includes(d) && !TODAY.some((t) => t.toLowerCase() === d.toLowerCase()));
+  const knownDates = new Set([...canonicalDates(sourceText), ...TODAY_DATES]);
+  const invented = dates.filter((d) => {
+    const forms = [...canonicalDates(d)];
+    return forms.length
+      ? !forms.some((f) => knownDates.has(f))
+      : !sourceText.toLowerCase().includes(d.toLowerCase());
+  });
 
   await page.screenshot({ path: OUT + spec.shot(vp.tag) });
   report.push({ tag: spec.tag, vp: vp.tag, answer, links, sources, dates, invented, noteCount, apiError: api?.error || null });
@@ -90,6 +143,12 @@ async function ask(browser, vp, spec, skipIfDone) {
   if (spec.expectSearch) {
     check(`${prefix} search was used`, sources.length >= 1 && noteCount >= 1, `sources=${sources.length} note=${noteCount}`);
     check(`${prefix} >= 1 clickable source link`, links.length >= 1, `links=${links.length}`);
+    check(`${prefix} at most 3 source links`, links.length <= 3, `links=${links.length}`);
+    const badLinks = links
+      .map((l) => ({ l, why: irrelevantReason(l, spec.question) }))
+      .filter((x) => x.why);
+    check(`${prefix} no clearly irrelevant source chips`, badLinks.length === 0,
+      badLinks.map((x) => `${x.l.href} (${x.why})`).join(' | ') || 'all relevant');
     check(`${prefix} answer mentions a source`,
       sources.some((s) => answer.includes(s.title) || answer.includes(s.url) || answer.toLowerCase().includes('official')),
       `first=${sources[0]?.title || 'none'}`);

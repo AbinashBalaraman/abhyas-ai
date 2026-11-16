@@ -10,6 +10,11 @@ interface WebSourceLink {
   url: string;
   snippet?: string;
   provider?: string;
+  publishedDate?: string;
+}
+
+function sourceDomain(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'link'; }
 }
 
 interface ChatMessage {
@@ -237,16 +242,18 @@ export default function ChatPage() {
                   Searched the web
                 </div>
                 <ul className="flex flex-wrap gap-1.5 mt-1">
-                  {msg.webSources.map((s, i) => (
+                  {msg.webSources.slice(0, 3).map((s, i) => (
                     <li key={i} className="max-w-full">
                       <a
                         href={s.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={s.snippet || s.provider || s.url}
-                        className="inline-block max-w-full truncate bg-slate-800/80 border border-slate-700/50 text-indigo-300 hover:text-indigo-200 hover:border-indigo-500/40 px-2 py-0.5 rounded text-[10px] font-medium"
+                        title={`${sourceDomain(s.url)} — ${s.snippet || s.title}`}
+                        className="inline-flex items-center gap-1 max-w-full bg-slate-800/80 border border-slate-700/50 hover:border-indigo-500/40 px-2 py-0.5 rounded text-[10px] font-medium"
                       >
-                        {s.title}
+                        <span className="shrink-0 text-emerald-300 font-semibold">{sourceDomain(s.url)}</span>
+                        <span className="text-slate-500 shrink-0" aria-hidden="true">·</span>
+                        <span className="text-indigo-300 hover:text-indigo-200 truncate min-w-0">{s.title}</span>
                       </a>
                     </li>
                   ))}

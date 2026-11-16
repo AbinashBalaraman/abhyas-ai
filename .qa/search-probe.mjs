@@ -30,4 +30,4 @@ console.log('QUERY:', query);
 console.log('PROVIDER:', r.provider);
 console.log('RESULTS:', r.results.length);
 console.log('TEXT LENGTH:', r.text.length);
-r.results.slice(0, 3).forEach((x, i) => console.log(`  ${i + 1}. ${x.title} | ${x.url}`));
+r.results.forEach((x, i) => console.log(`  ${i + 1}. ${x.title} | ${x.url}`));
