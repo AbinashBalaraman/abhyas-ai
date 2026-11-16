@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
-import { MODEL_OPTIONS, DEFAULT_MODEL, getStoredModel, storeModel, MODEL_CHANGED_EVENT } from '@/lib/ai/models';
+import { getStoredModel } from '@/lib/ai/models';
 
 interface ChatMessage {
   role: 'user' | 'ai';
@@ -20,23 +20,14 @@ const EXAMPLE_PROMPTS = [
 
 export default function ChatPage() {
   const [question, setQuestion] = useState('');
-  const [model, setModel] = useState(DEFAULT_MODEL);
   const [sessionId, setSessionId] = useState<string>('');
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Sync preferred model from localStorage + sidebar changes
-  useEffect(() => {
-    setModel(getStoredModel());
-    const onChange = (e: Event) => {
-      const detail = (e as CustomEvent<string>).detail;
-      if (detail) setModel(detail);
-    };
-    window.addEventListener(MODEL_CHANGED_EVENT, onChange);
-    return () => window.removeEventListener(MODEL_CHANGED_EVENT, onChange);
-  }, []);
+  // Model choice lives ONLY in the shared ModelPicker (sidebar / mobile
+  // drawer) — read the stored value fresh at submit time; no duplicate picker here.
 
   // Initialize unique browser session ID and load session chat history
   useEffect(() => {
@@ -87,7 +78,7 @@ export default function ChatPage() {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: userQuestion, model, sessionId, history: messages }),
+        body: JSON.stringify({ question: userQuestion, model: getStoredModel(), sessionId, history: messages }),
       });
 
       const data = await response.json().catch(() => ({}));
@@ -134,23 +125,7 @@ export default function ChatPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 shadow-sm">
-            <span className="text-xs font-semibold text-slate-400">Model:</span>
-            <select
-              value={model}
-              onChange={(e) => {
-                setModel(e.target.value);
-                storeModel(e.target.value);
-              }}
-              aria-label="AI model"
-              className="bg-transparent border-none text-sm text-indigo-300 font-medium focus:outline-none cursor-pointer max-w-[200px] sm:max-w-none"
-            >
-              {MODEL_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value} className="bg-slate-950 text-slate-100">{o.label}</option>
-              ))}
-            </select>
-          </div>
-
+          {/* Model picker lives in the sidebar / mobile drawer (shared ModelPicker). */}
           <button
             onClick={handleClearHistory}
             className="text-xs text-slate-500 hover:text-slate-300 transition-colors border border-slate-800 rounded-lg px-2.5 py-1.5"

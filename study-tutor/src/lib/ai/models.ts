@@ -4,10 +4,12 @@
  * src/lib/ai/openrouter.ts). 'openrouter/free' is the free router and
  * resolves to OPENROUTER_MODEL on the server when set.
  */
+// Labels are kept short so the selected option is never truncated by the
+// native <select> in the narrow sidebar ("OpenRouter free router (" was cut off).
 export const MODEL_OPTIONS = [
-  { value: 'openrouter/free', label: 'OpenRouter free router (auto)' },
-  { value: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B (OpenRouter free)' },
-  { value: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning (OpenRouter free)' },
+  { value: 'openrouter/free', label: 'OpenRouter free (auto)' },
+  { value: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B free' },
+  { value: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning free' },
 ] as const;
 
 export const DEFAULT_MODEL = 'openrouter/free';

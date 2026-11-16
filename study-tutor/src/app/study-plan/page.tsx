@@ -1,28 +1,20 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
-import { MODEL_OPTIONS, DEFAULT_MODEL, getStoredModel, storeModel, MODEL_CHANGED_EVENT } from '@/lib/ai/models';
+import ModelPicker from '@/components/ModelPicker';
+import { getStoredModel } from '@/lib/ai/models';
 
 export default function StudyPlanGenerator() {
   const [examType, setExamType] = useState('');
   const [weakAreas, setWeakAreas] = useState('');
-  const [model, setModel] = useState(DEFAULT_MODEL);
   const [plan, setPlan] = useState('');
   const [planModel, setPlanModel] = useState('');
   const [planError, setPlanError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  useEffect(() => {
-    setModel(getStoredModel());
-    const onChange = (e: Event) => {
-      const detail = (e as CustomEvent<string>).detail;
-      if (detail) setModel(detail);
-    };
-    window.addEventListener(MODEL_CHANGED_EVENT, onChange);
-    return () => window.removeEventListener(MODEL_CHANGED_EVENT, onChange);
-  }, []);
-
+  // Model comes from the single shared ModelPicker (same localStorage source
+  // as chat/sidebar) — read fresh at submit time, no divergent copy here.
   const handleGenerate = async () => {
     if (!examType) return;
 
@@ -34,13 +26,13 @@ export default function StudyPlanGenerator() {
       const response = await fetch('/api/study-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ examType, weakAreas, model }),
+        body: JSON.stringify({ examType, weakAreas, model: getStoredModel() }),
       });
 
       const data = await response.json().catch(() => ({}));
       if (response.ok) {
         setPlan(data.plan);
-        setPlanModel(data.model || model);
+        setPlanModel(data.model || getStoredModel());
       } else {
         throw new Error(data.error || 'Server error');
       }
@@ -87,19 +79,7 @@ export default function StudyPlanGenerator() {
             {/* Model Dropdown */}
             <div>
               <label htmlFor="plan-model" className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">AI Generator Model</label>
-              <select
-                id="plan-model"
-                value={model}
-                onChange={(e) => {
-                  setModel(e.target.value);
-                  storeModel(e.target.value);
-                }}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
-              >
-                {MODEL_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
+              <ModelPicker id="plan-model" />
             </div>
 
             {/* Generate Button */}

@@ -6,7 +6,7 @@ import {
   ChatIcon, BookIcon, CalendarIcon, LayersIcon, ChartIcon,
   MenuIcon, XIcon, GraduationCapIcon,
 } from './icons';
-import { MODEL_OPTIONS, getStoredModel, storeModel, MODEL_CHANGED_EVENT } from '@/lib/ai/models';
+import ModelPicker from './ModelPicker';
 
 const NAV_ITEMS = [
   { href: '/', icon: GraduationCapIcon, label: 'Home' },
@@ -20,29 +20,13 @@ const NAV_ITEMS = [
 const READ_CHAPTERS_KEY = 'abhyas_read_chapters';
 
 export default function Sidebar() {
-  const [model, setModel] = useState('openrouter/free');
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
-
-  useEffect(() => {
-    setModel(getStoredModel());
-    const onChange = (e: Event) => {
-      const detail = (e as CustomEvent<string>).detail;
-      if (detail) setModel(detail);
-    };
-    window.addEventListener(MODEL_CHANGED_EVENT, onChange);
-    return () => window.removeEventListener(MODEL_CHANGED_EVENT, onChange);
-  }, []);
 
   // Close mobile drawer on navigation
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
-
-  const handleModelChange = (val: string) => {
-    setModel(val);
-    storeModel(val);
-  };
 
   const navContent = (
     <>
@@ -84,18 +68,7 @@ export default function Sidebar() {
           <label htmlFor="sidebar-model" className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">
             AI model (OpenRouter)
           </label>
-          <select
-            id="sidebar-model"
-            value={model}
-            onChange={(e) => handleModelChange(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-indigo-300 font-medium focus:outline-none cursor-pointer"
-          >
-            {MODEL_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value} className="bg-slate-950 text-slate-100">
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <ModelPicker id="sidebar-model" />
         </div>
 
         <div className="border-t border-slate-800/60 pt-3 text-[10px] text-slate-600 px-2 space-y-0.5">
