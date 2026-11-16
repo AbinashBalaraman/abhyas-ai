@@ -67,6 +67,28 @@ body {
   color: #e0e7ff !important;
 }
 
+/* A wide display equation or table scrolls inside its own box. Overlay
+   scrollbars are invisible in many browsers, so when the DOM check flags real
+   overflow we paint a fixed right-edge fade and a brighter thumb: a clear
+   "there is more to the right" cue without causing page-level scroll. */
+.katex-display[data-scrollable='true'],
+.qa-table-scroll[data-scrollable='true'] {
+  box-shadow: inset -22px 0 18px -16px rgba(129, 140, 248, 0.9) !important;
+  border-right: 2px solid rgba(129, 140, 248, 0.7) !important;
+}
+.qa-table-scroll {
+  max-width: 100%;
+}
+.katex-display::-webkit-scrollbar,
+.qa-table-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.katex-display::-webkit-scrollbar-thumb,
+.qa-table-scroll::-webkit-scrollbar-thumb {
+  background: rgba(129, 140, 248, 0.75);
+  border-radius: 9999px;
+}
+
 /* Inline math must flow with surrounding text (headings, list items, paragraphs),
    never as a flex/grid item in its own column. Keep each formula atomic so it
    wraps as a whole unit instead of splitting mid-expression like "(x -" / "2)". */

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const BASE = process.env.BASE || 'http://localhost:3100';
 const QA = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(QA, 'shots');
-const FIXTURES = ['mispaired', 'unbalanced-dollar', 'bracket-stray', 'real-flint', 'real-compound', 'real-particle', 'keycap-emoji', 'live-simple-1', 'live-compound-2'];
+const FIXTURES = ['mispaired', 'unbalanced-dollar', 'bracket-stray', 'real-flint', 'real-compound', 'real-particle', 'keycap-emoji', 'live-simple-1', 'live-compound-2', 'heading-steps-longmath'];
 const VIEWPORTS = [{ tag: 'd', width: 1440, height: 900 }, { tag: 'm', width: 390, height: 844 }];
 const FORBIDDEN = ['\\frac', '\\text{', '$$', '**', '## ', '\\[', '\\(', '\\times', '\\[', '\\]', '\u20E3', '\uFE0F'];
 
@@ -63,6 +63,11 @@ try {
             height: d.getBoundingClientRect().height,
           })),
           inlineKatex: document.querySelectorAll('.prose-container .katex:not(.katex-display .katex)').length,
+          headings: [...document.querySelectorAll('.prose-container h1,.prose-container h2,.prose-container h3,.prose-container h4')]
+            .map((h) => (h.textContent || '').trim()),
+          olStarts: [...document.querySelectorAll('.prose-container ol')].map((o) => o.getAttribute('start')),
+          scrollers: [...document.querySelectorAll('.prose-container .katex-display, .prose-container .qa-table-scroll')]
+            .map((e) => ({ flagged: e.dataset.scrollable, over: e.scrollWidth > e.clientWidth + 2 })),
           html: prose ? prose.innerHTML : '',
         };
       });
@@ -77,6 +82,15 @@ try {
         if (!d.hasKatex) problems.push(`.katex-display #${i} has no .katex child`);
         if (d.height <= 0) problems.push(`.katex-display #${i} has no height`);
       });
+      if (name === 'heading-steps-longmath') {
+        if (!dom.headings.some((h) => /speed and velocity explained/i.test(h))) problems.push('plain heading did not render as a heading');
+        if (!dom.headings.some((h) => /core difference/i.test(h))) problems.push('second plain heading did not render as a heading');
+        const starts = dom.olStarts.map((v) => (v == null ? 1 : Number(v)));
+        if (![1, 2, 3].every((n) => starts.includes(n))) problems.push('math-split list starts wrong: ' + dom.olStarts.join(','));
+        if (vp.tag === 'm' && !dom.scrollers.some((s) => s.flagged === 'true' && s.over)) {
+          problems.push('overflowing display math on mobile has no scroll hint');
+        }
+      }
       if (consoleErrors.length) problems.push('console errors: ' + consoleErrors.slice(0, 2).join(' | '));
 
       // Expand the internal chat scroller so the FULL answer is in the shot.

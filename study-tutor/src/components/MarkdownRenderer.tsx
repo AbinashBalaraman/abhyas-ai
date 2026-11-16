@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -15,9 +15,21 @@ interface MarkdownRendererProps {
 
 export default function MarkdownRenderer({ content, className = '' }: MarkdownRendererProps) {
   const normalized = normalizeMarkdown(content);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // A display equation or a wide table on a phone scrolls horizontally. With
+  // overlay scrollbars there is no visible cue, so flag the ones that actually
+  // overflow; CSS then adds a fixed right-edge fade + brighter scrollbar.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    root.querySelectorAll<HTMLElement>('.katex-display, .qa-table-scroll').forEach((el) => {
+      el.dataset.scrollable = el.scrollWidth > el.clientWidth + 2 ? 'true' : 'false';
+    });
+  }, [normalized]);
 
   return (
-    <div className={`prose-container ${className}`}>
+    <div ref={rootRef} className={`prose-container ${className}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         // errorColor: invalid LaTeX renders in the normal text colour instead
@@ -26,7 +38,7 @@ export default function MarkdownRenderer({ content, className = '' }: MarkdownRe
         components={{
           // Tables
           table: ({ children }) => (
-            <div className="overflow-x-auto my-4 rounded-xl border border-slate-800 shadow-lg bg-slate-900/40">
+            <div className="qa-table-scroll overflow-x-auto my-4 rounded-xl border border-slate-800 shadow-lg bg-slate-900/40">
               <table className="min-w-full divide-y divide-slate-800 text-sm">
                 {children}
               </table>
