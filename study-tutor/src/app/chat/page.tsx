@@ -44,9 +44,14 @@ export default function ChatPage() {
     }
     setSessionId(sid);
 
+    // AbortController: on navigation/unmount/reload the in-flight history
+    // fetch is cancelled deliberately. That abort is harmless (server still
+    // returned 200 in dev.log) and must not surface as a failed request /
+    // console error — ignore AbortError, only log real failures.
+    const controller = new AbortController();
     const fetchHistory = async () => {
       try {
-        const response = await fetch(`/api/chat?sessionId=${encodeURIComponent(sid)}`);
+        const response = await fetch(`/api/chat?sessionId=${encodeURIComponent(sid)}`, { signal: controller.signal });
         if (response.ok) {
           const data = await response.json();
           if (typeof data.aiConfigured === 'boolean') setAiConfigured(data.aiConfigured);
@@ -54,11 +59,13 @@ export default function ChatPage() {
             setMessages(data.history);
           }
         }
-      } catch (error) {
+      } catch (error: any) {
+        if (error?.name === 'AbortError' || error?.code === 20) return;
         console.error('Failed to load chat history:', error);
       }
     };
     fetchHistory();
+    return () => controller.abort();
   }, []);
 
   // Scroll to bottom on new message
