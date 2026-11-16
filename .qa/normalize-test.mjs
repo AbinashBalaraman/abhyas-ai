@@ -119,7 +119,7 @@ function inspectBlocks(out) {
 function fixture(name) {
   return fs.readFileSync(path.join(QA, 'fixtures', name + '.md'), 'utf8');
 }
-const FIXTURES = ['mispaired', 'unbalanced-dollar', 'bracket-stray', 'real-flint', 'real-compound', 'real-particle', 'keycap-emoji', 'live-simple-1', 'live-compound-2'];
+const FIXTURES = ['mispaired', 'unbalanced-dollar', 'bracket-stray', 'real-flint', 'real-compound', 'real-particle', 'keycap-emoji', 'live-simple-1', 'live-compound-2', 'heading-steps-longmath'];
 for (const name of FIXTURES) {
   check(`fixture ${name}: balanced, non-empty, math-only display blocks`,
     fixture(name),
@@ -167,6 +167,28 @@ check('fixture live-compound-2: escaped \\$ inside math + bold glued to a word',
   fixture('live-compound-2'),
   (o) => o.includes('$$\nP = \\$1{,}000,\\qquad r = 10\\% \\;\\text{per year},\\qquad t = 2\\ \\text{years}.\n$$') &&
     o.includes('gives you **\\$10 more**'));
+
+// --- plain headings, numbered steps split by math, real chapter headings ----
+check('plain Title-Case lines promoted to headings; bare steps numbered around math',
+  fixture('mispaired'),
+  (o) => o.includes('## Simple Interest Explained') && o.includes('## Core Formula') &&
+    o.includes('## Worked Example') &&
+    o.includes('\n1. Identify the variables\n') &&
+    o.includes('\n2. Plug into the formula\n') &&
+    o.includes('\n3. **Calculate**\n') && o.includes('\n4. **Find the Amount**\n'));
+
+check('fixture heading-steps-longmath: headings + steps + long formula preserved',
+  fixture('heading-steps-longmath'),
+  (o) => o.includes('## Speed and Velocity Explained') && o.includes('## Core Difference') &&
+    o.includes('\n1. Note down the given values\n') &&
+    o.includes('\n2. Apply the formula\n') &&
+    o.includes('\n3. **Write the answer**\n') &&
+    o.includes('1{,}00{,}000 + 24{,}000 + 3{,}600 + 540 = ₹1{,}28{,}140'));
+
+check('real chapter heading is not split by the digit-unglue rule',
+  '## 1. Foundation Theory\n\nbody text\n\n### 1.1 What is this?\n',
+  (o) => /(^|\n)## 1\. Foundation Theory\n/.test(o) && !o.includes('##\n1. Foundation Theory') &&
+    o.includes('\n### 1.1 What is this?\n'));
 
 console.log(failures === 0 ? 'NORMALIZE OK' : `NORMALIZE FAIL (${failures})`);
 process.exit(failures === 0 ? 0 : 1);

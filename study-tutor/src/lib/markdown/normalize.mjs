@@ -145,12 +145,99 @@ function unglueMarkdown(text) {
   s = s.replace(/([^\n])[ \t]*---[ \t]*([-*+][ \t]+\*\*)/g, '$1\n\n---\n\n$2');
   s = s.replace(/([^\n])[ \t]+(#{1,6}[ \t]+[^\n]+)/g, '$1\n\n$2');
   s = s.replace(/([^\n])[ \t]+([-*+][ \t]+\*\*)/g, '$1\n$2');
-  s = s.replace(/([^\n])[ \t]+(\d+[.)][ \t]+(?=[A-Za-z*“]))/g, '$1\n$2');
+  // [^\n#] keeps a real heading like "## 1. Foundation Theory" intact — the
+  // old [^\n] split it into "##\n1. Foundation Theory" (plain text + a list).
+  s = s.replace(/([^\n#])[ \t]+(\d+[.)][ \t]+(?=[A-Za-z*“]))/g, '$1\n$2');
   // A horizontal rule needs breathing room on both sides, even when it was
   // glued to the previous line by a dropped math delimiter.
   s = s.replace(/([^\n])\n(---[ \t]*)$/gm, '$1\n\n$2');
   s = s.replace(/^(---[ \t]*)\n([^\n])/gm, '$1\n\n$2');
   return s;
+}
+
+/**
+ * Promote a plain, standalone, Title-Case line to a markdown heading.
+ * Free models often emit "Simple Interest Explained" / "Core Formula" as bare
+ * prose instead of "## Simple Interest Explained", so without this it renders
+ * as an ordinary paragraph. Deliberately conservative: sentence lines (ending
+ * in . , ; ! ?), numbered/bulleted lines, lines with maths or bold, and long
+ * prose are left alone (those are handled as steps/paragraphs elsewhere).
+ */
+function looksLikeStandaloneHeading(line) {
+  const t = line.trim();
+  if (!t || t.length > 70 || t.includes('\u0000')) return false;
+  if (LIST.test(t) || HEADING.test(t) || HR.test(t) || BLOCK_PREFIX.test(t)) return false;
+  if (t.includes('**') || t.includes('$') || LATEX.test(t)) return false;
+  if (/[.!?,;!?]$/.test(t)) return false; // a trailing ':' (label) is allowed
+  // Connectors are commonly lower-cased in heading-like lines ("Speed and
+  // Velocity", "Profit and Loss"), so allow them as long as every substantive
+  // word is Capitalised (which still rejects ordinary sentences like
+  // "Note down the given values").
+  const stop = new Set(['and', 'or', 'the', 'of', 'for', 'to', 'in', 'on', 'at', 'by',
+    'vs', 'per', 'ka', 'ke', 'ki', 'se', 'pe', 'aur', 'a', 'an', 'is', 'with']);
+  const words = t.replace(/[^A-Za-z ]/g, ' ').toLowerCase().split(/\s+/)
+    .filter((w) => w.length >= 3 && !stop.has(w));
+  const originals = t.replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter((w) => w.length >= 3);
+  return words.length > 0 && originals.some((w) => /^[A-Z]/.test(w)) &&
+    originals.filter((w) => !stop.has(w.toLowerCase())).every((w) => /^[A-Z]/.test(w));
+}
+
+function promotePlainHeadings(text) {
+  const lines = text.split('\n');
+  return lines.map((line, i) => {
+    if (!looksLikeStandaloneHeading(line)) return line;
+    const prev = i > 0 ? lines[i - 1].trim() : '';
+    const next = i + 1 < lines.length ? lines[i + 1].trim() : '';
+    const surrounded = (i === 0 || prev === '') && (i === lines.length - 1 || next === '');
+    return surrounded ? '## ' + line.trim() : line;
+  }).join('\n');
+}
+
+/**
+ * A worked example often looks like:
+ *   "Identify the variables" -> math -> "Plug into the formula" -> math ->
+ *   "3. **Calculate**" -> math. The first two steps are bare prose (the model
+ *   dropped their numbers) so the list visibly starts at "3.". Number any bare
+ *   short line that directly precedes a display-math block and sits before the
+ *   first explicit N. item, using 1..(N-1). MathRenderer forwards <ol start>.
+ */
+function numberMathSteps(text) {
+  const lines = text.split('\n');
+
+  // Track parity of $$ delimiters so the content of a display equation can
+  // never be mistaken for a prose step (its last line also precedes a $$).
+  const inside = new Array(lines.length).fill(false);
+  const opener = new Array(lines.length).fill(false);
+  let inMath = false;
+  lines.forEach((line, i) => {
+    if (line.trim() !== '$$') { inside[i] = inMath; return; }
+    opener[i] = !inMath;
+    inside[i] = inMath;
+    inMath = !inMath;
+  });
+
+  let firstExplicit = -1;
+  let firstNum = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (inside[i]) continue;
+    const m = lines[i].match(/^\s*(\d+)[.)]\s+(?=[A-Za-z*“₹])/);
+    if (m) { firstExplicit = i; firstNum = Number(m[1]); break; }
+  }
+  if (firstExplicit <= 0 || firstNum <= 2) return text;
+
+  const candidates = [];
+  for (let i = 0; i < firstExplicit; i++) {
+    const t = lines[i].trim();
+    if (inside[i] || !t || LIST.test(t) || HEADING.test(t) || HR.test(t) || BLOCK_PREFIX.test(t) ||
+        t.includes('**') || t.includes('$') || t.length > 60 || /[.!?,;:]$/.test(t)) continue;
+    let j = i + 1;
+    while (j < lines.length && !lines[j].trim()) j++;
+    if (j < lines.length && opener[j]) candidates.push(i);
+  }
+  const take = candidates.slice(0, firstNum - 1);
+  if (take.length < firstNum - 1) return text;
+  take.forEach((idx, k) => { lines[idx] = `${k + 1}. ${lines[idx].trim()}`; });
+  return lines.join('\n');
 }
 
 /** Repair common bold-delimiter glitches (a stray ** must never render raw). */
@@ -244,6 +331,8 @@ export function normalizeMarkdown(text) {
   clean = balanceDisplayMath(clean);
   clean = unglueMarkdown(clean);
   clean = fixBold(clean);
+  clean = promotePlainHeadings(clean);
+  clean = numberMathSteps(clean);
   clean = wrapBareMath(clean);
 
   // Blank line before headings, but never before a protected code placeholder.
