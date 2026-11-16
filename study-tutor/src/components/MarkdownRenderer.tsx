@@ -42,6 +42,50 @@ function normalizeMarkdown(text: string): string {
     clean = clean.slice(0, last) + clean.slice(last + 2);
   }
 
+  // 3c. Fix common bold-delimiter glitches so "**" never renders literally
+  // (seen in a generated study plan as a literal "**Monday" list item):
+  //  - "**Monday:**Algebra" — a closing ** glued to the next word cannot close
+  //  - "** Monday**" / "**Monday **" — a space inside a delimiter cannot open/close
+  //  - "**Monday - ..." — a stray unmatched opener stays literal
+  // A spaced exponent operator ("x ** 2") is left alone: the space fixes only
+  // run on lines with a plausible bold pair, and balancing only drops a "**"
+  // glued to a word. LLM markdown is one block per line, so per-line is the
+  // right unit (a legitimate multi-line bold degrades to plain, never leaks).
+  clean = clean.split('\n').map((line) => {
+    if ((line.match(/\*\*/g) || []).length >= 2) {
+      // Closing-space fix first: a closing "**" preceded by a space looks
+      // like an opener to the opening-space fix below.
+      line = line.replace(/([A-Za-z0-9:.%\)\]])\s+(\*\*)(?=[\s.,;:!?)\\]|$)/g, '$1$2');
+      line = line.replace(/(^|[^A-Za-z0-9:.%\)\]])(\*\*)\s+(?=[A-Za-z0-9])/g, '$1$2');
+    }
+    if ((line.match(/\*\*/g) || []).length % 2 === 1) {
+      let idx = line.lastIndexOf('**');
+      while (idx !== -1) {
+        const before = idx > 0 ? line[idx - 1] : ' ';
+        const after = idx + 2 < line.length ? line[idx + 2] : ' ';
+        if (before.trim() !== '' || after.trim() !== '') break;
+        idx = idx === 0 ? -1 : line.lastIndexOf('**', idx - 1);
+      }
+      if (idx !== -1) line = line.slice(0, idx) + line.slice(idx + 2);
+    }
+    // Pair delimiters in order and put a space after each closing "**"
+    // that is glued to the next word.
+    const idxs: number[] = [];
+    let from = 0;
+    while (true) {
+      const i = line.indexOf('**', from);
+      if (i === -1) break;
+      idxs.push(i);
+      from = i + 2;
+    }
+    for (let k = idxs.length - 1; k >= 0; k--) {
+      if (k % 2 === 1 && /[A-Za-z0-9]/.test(line[idxs[k] + 2] || '')) {
+        line = line.slice(0, idxs[k] + 2) + ' ' + line.slice(idxs[k] + 2);
+      }
+    }
+    return line;
+  }).join('\n');
+
   // 4. Ensure headings have a preceding blank line
   clean = clean.replace(/([^\n])\n(#{1,6}\s+[^\n]+)/g, '$1\n\n$2');
 

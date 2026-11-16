@@ -29,6 +29,38 @@ function normalizeMarkdown(text) {
     clean = clean.slice(0, last) + clean.slice(last + 2);
   }
 
+  // 3c. Bold-delimiter glitches (mirrors MarkdownRenderer.tsx step 3c).
+  clean = clean.split('\n').map((line) => {
+    if ((line.match(/\*\*/g) || []).length >= 2) {
+      line = line.replace(/([A-Za-z0-9:.%\)\]])\s+(\*\*)(?=[\s.,;:!?)\\]|$)/g, '$1$2');
+      line = line.replace(/(^|[^A-Za-z0-9:.%\)\]])(\*\*)\s+(?=[A-Za-z0-9])/g, '$1$2');
+    }
+    if ((line.match(/\*\*/g) || []).length % 2 === 1) {
+      let idx = line.lastIndexOf('**');
+      while (idx !== -1) {
+        const before = idx > 0 ? line[idx - 1] : ' ';
+        const after = idx + 2 < line.length ? line[idx + 2] : ' ';
+        if (before.trim() !== '' || after.trim() !== '') break;
+        idx = idx === 0 ? -1 : line.lastIndexOf('**', idx - 1);
+      }
+      if (idx !== -1) line = line.slice(0, idx) + line.slice(idx + 2);
+    }
+    const idxs = [];
+    let from = 0;
+    while (true) {
+      const i = line.indexOf('**', from);
+      if (i === -1) break;
+      idxs.push(i);
+      from = i + 2;
+    }
+    for (let k = idxs.length - 1; k >= 0; k--) {
+      if (k % 2 === 1 && /[A-Za-z0-9]/.test(line[idxs[k] + 2] || '')) {
+        line = line.slice(0, idxs[k] + 2) + ' ' + line.slice(idxs[k] + 2);
+      }
+    }
+    return line;
+  }).join('\n');
+
   // 4. Ensure headings have a preceding blank line
   clean = clean.replace(/([^\n])\n(#{1,6}\s+[^\n]+)/g, '$1\n\n$2');
 
@@ -77,6 +109,27 @@ check('odd $$ (3x $$, one unclosed) drops last only, balanced pair kept',
 check('even $$ untouched',
   '$$ a^2 + b^2 $$',
   (o) => o === '$$ a^2 + b^2 $$');
+
+// --- bold glitches (step 3c) ---
+check('bold: closing ** glued to next word gets a space',
+  '- **Monday:**Algebra, **Tuesday:**Reasoning',
+  (o) => o === '- **Monday:** Algebra, **Tuesday:** Reasoning');
+
+check('bold: space inside opening/closing delimiter removed',
+  '- ** Monday** and **Tuesday ** done',
+  (o) => o === '- **Monday** and **Tuesday** done');
+
+check('bold: stray unmatched opener dropped, text kept',
+  '- **Monday - Algebra (no close)',
+  (o) => !o.includes('**') && o.includes('Monday - Algebra'));
+
+check('bold: spaced exponent operator left alone',
+  'result = x ** 2',
+  (o) => o === 'result = x ** 2');
+
+check('bold: normal bold untouched',
+  'The **quick brown fox** jumps',
+  (o) => o === 'The **quick brown fox** jumps');
 
 console.log(failures === 0 ? 'NORMALIZE OK' : 'NORMALIZE FAIL');
 process.exit(failures === 0 ? 0 : 1);

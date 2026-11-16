@@ -32,7 +32,7 @@ The plan must:
 5. Include revision slots and mock/practice test schedules.
 6. Provide general advice on how to improve on the identified weak areas.
 
-Format the plan in beautiful, clean markdown with clear headings, bold text, bullet points, and tables where appropriate.
+Format the plan in beautiful, clean markdown with clear headings, bold text, bullet points, and tables where appropriate. Do not use emojis anywhere in the plan.
 `;
 
     const { text: plan, model: modelUsed } = await callLLM(model, systemPrompt, userMessage);
