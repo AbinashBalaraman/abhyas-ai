@@ -59,7 +59,7 @@ export default function StudyPlanGenerator() {
 
         {/* Input Panel */}
         <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Exam Dropdown */}
             <div>
               <label htmlFor="exam-type" className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Exam Target</label>
@@ -84,24 +84,6 @@ export default function StudyPlanGenerator() {
               <label htmlFor="plan-model" className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">AI Generator Model</label>
               <ModelPicker id="plan-model" />
             </div>
-
-            {/* Generate Button */}
-            <div className="flex items-end">
-              <button
-                onClick={handleGenerate}
-                disabled={isLoading || !examType}
-                className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-sm h-[42px] rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
-              >
-                {isLoading ? (
-                  <>
-                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                    <span>Generating Plan...</span>
-                  </>
-                ) : (
-                  <span>Create Roadmap</span>
-                )}
-              </button>
-            </div>
           </div>
 
           {/* Weak Areas Input */}
@@ -117,6 +99,24 @@ export default function StudyPlanGenerator() {
               onChange={(e) => setWeakAreas(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-colors"
             />
+          </div>
+
+          {/* Generate Button — after all inputs so users fill the form first */}
+          <div>
+            <button
+              onClick={handleGenerate}
+              disabled={isLoading || !examType}
+              className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-sm h-[42px] rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              {isLoading ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                  <span>Generating Plan...</span>
+                </>
+              ) : (
+                <span>Create Roadmap</span>
+              )}
+            </button>
           </div>
         </div>
 

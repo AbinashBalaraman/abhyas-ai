@@ -19,12 +19,33 @@ function normalizeMarkdown(text: string): string {
 
   let clean = text;
 
-  // 1. Fix crushed/smashed table lines (e.g. "| col1 | col2 | | col3 | col4 |" or "|| col1 |")
-  clean = clean.replace(/\|\s*\|\s*([^\n|]+)/g, '|\n| $1');
+  // 1. Fix crushed/smashed table lines (e.g. "| col1 | col2 | | col3 | col4 |" or "|| col1 |").
+  // Only bridge spaces/tabs on the SAME line: \s* would also match the blank
+  // line before an orphaned separator and glue it to the previous table.
+  clean = clean.replace(/\|[ \t]*\|[ \t]*([^\n|]+)/g, '|\n| $1');
 
-  // 2. Fix table header separator if glued to rows
-  clean = clean.replace(/(\|[^\n]+\|)\s*(\|[-:\s|]+\|)/g, '$1\n$2');
-  clean = clean.replace(/(\|[-:\s|]+\|)\s*(\|[^\n]+\|)/g, '$1\n$2');
+  // 2. Fix table header separator if glued to rows. Only bridge a single
+  // newline (or none) — using \s* here would swallow a blank line and glue an
+  // orphaned separator to the previous table, producing a spurious "---" row.
+  clean = clean.replace(/(\|[^\n]+\|)[ \t]*\n?[ \t]*(\|[-:\s|]+\|)/g, '$1\n$2');
+  clean = clean.replace(/(\|[-:\s|]+\|)[ \t]*\n?[ \t]*(\|[^\n]+\|)/g, '$1\n$2');
+
+  // 2b. Repair or drop orphaned GFM table separator rows. A free-model plan
+  // occasionally emits a separator whose column count differs from its header
+  // (e.g. "| -----|---------|-----------|--------|" after a 2-cell header), so
+  // remark-gfm refuses the table and the separator leaks as raw pipe text.
+  // Rebuild the separator to match the preceding header's cell count; if there
+  // is no header above it, the row carries no content and is simply dropped.
+  const separatorRe = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/;
+  clean = clean.split('\n').map((line, i, arr) => {
+    if (!separatorRe.test(line)) return line;
+    // GFM requires the separator to be the line immediately after the header.
+    const prev = i > 0 ? arr[i - 1].trim() : '';
+    const isHeader = /\|/.test(prev) && !separatorRe.test(prev);
+    if (!isHeader) return ''; // no header directly above: orphaned separator, drop it
+    const cells = prev.replace(/^\|/, '').replace(/\|$/, '').split('|').length;
+    return '|' + Array(cells).fill('---').join('|') + '|';
+  }).join('\n');
 
   // 3. Normalize LaTeX display math \[ ... \] to $$ ... $$ and \( ... \) to $ ... $
   clean = clean.replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_m, g) => `$$\n${g}\n$$`);
@@ -117,7 +138,7 @@ export default function MarkdownRenderer({ content, className = '' }: MarkdownRe
             </thead>
           ),
           th: ({ children }) => (
-            <th className="px-4 py-3 text-left font-bold text-slate-200 border-b border-slate-700/80">
+            <th className="px-2 py-3 text-left font-bold text-slate-200 border-b border-slate-700/80 sm:px-4">
               {children}
             </th>
           ),
@@ -132,7 +153,7 @@ export default function MarkdownRenderer({ content, className = '' }: MarkdownRe
             </tr>
           ),
           td: ({ children }) => (
-            <td className="px-4 py-2.5 text-slate-300 text-sm whitespace-normal leading-relaxed">
+            <td className="px-2 py-2.5 text-slate-300 text-sm whitespace-normal leading-relaxed sm:px-4">
               {children}
             </td>
           ),
