@@ -11,6 +11,12 @@ export class KnowledgeRAGWorker implements DomainAgentPlugin {
     const { instruction } = params;
     const docs = await searchKnowledgeBase(instruction, 3);
 
+    // Below the relevance threshold searchKnowledgeBase returns nothing:
+    // report no sources at all rather than citing an unrelated chapter.
+    if (docs.length === 0) {
+      return { success: false, workerId: this.key, data: {}, sources: [], error: 'No chapter above relevance threshold' };
+    }
+
     const formattedDocs = docs.map(d => ({
       title: d.title,
       subject: d.subject,
