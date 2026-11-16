@@ -51,8 +51,10 @@ async function ask(tag, q) {
   const katexCount = await page.locator('.katex').count();
   const loadingVisible = await page.locator('[aria-label="Loading"]').count();
   await page.screenshot({ path: OUT + tag + '.png' });
+  const inputBox = await page.locator('input[aria-label="Your question"]').boundingBox().catch(() => null);
+  const selectsDesktop = await page.locator('select').evaluateAll((els) => els.map((s) => s.options[s.selectedIndex]?.text));
   const checks = {
-    tag, q, katexCount, loadingVisible,
+    tag, q, katexCount, loadingVisible, inputBox, selectsDesktop,
     rawDelim: /\\\[|\\\(|\$\$/.test(bodyText) ? bodyText.match(/\\\[|\\\(|\$\$/g)?.slice(0, 5) : null,
     rawDelimInHtml: html.includes('\\[') || html.includes('\\('),
     tail: bodyText.replace(/\s+/g, ' ').slice(-800),
@@ -68,7 +70,7 @@ for (const { tag, q } of QUESTIONS) results.push(await ask(tag, q));
 const mp = await browser.newPage({ viewport: { width: 390, height: 844 } });
 mp.on('console', (m) => { if (m.type() === 'error') consoleErrors.push('[mobile] ' + m.text().slice(0, 300)); });
 mp.on('pageerror', (e) => consoleErrors.push('[mobile] PAGEERROR: ' + String(e).slice(0, 300)));
-mp.on('requestfailed', (r) => failedRequests.push('[mobile] ' + r.url().slice(0, 160)));
+mp.on('requestfailed', (r) => failedRequests.push('[mobile] ' + r.url().slice(0, 160) + ' :: ' + r.failure()?.errorText));
 await mp.goto(BASE + '/chat', { waitUntil: 'domcontentloaded', timeout: 30000 });
 await mp.waitForSelector('input[aria-label="Your question"]', { timeout: 15000 });
 await mp.evaluate(() => { try { localStorage.removeItem('abhyas_session_id'); } catch {} });
@@ -82,10 +84,48 @@ try { await mp.locator('[aria-label="Loading"]').waitFor({ state: 'detached', ti
 await mp.waitForTimeout(1200);
 const mobileKatex = await mp.locator('.katex').count();
 await mp.screenshot({ path: OUT + 'chat-mobile.png' });
-console.log(JSON.stringify({ mobileKatex, mobileTail: (await mp.locator('body').innerText()).replace(/\s+/g, ' ').slice(-600) }, null, 2));
+// layout checks: mobile header height, model-select count, heading math box
+const mobileChecks = await mp.evaluate(() => {
+  const h1 = document.querySelector('h1');
+  const input = document.querySelector('input[aria-label="Your question"]');
+  const selects = [...document.querySelectorAll('select')].map((s) => s.options[s.selectedIndex]?.text);
+  const h3 = document.querySelector('.prose-container h3');
+  const katexInH3 = h3?.querySelector('.katex');
+  const h3Box = h3?.getBoundingClientRect();
+  const kBox = katexInH3?.getBoundingClientRect();
+  return {
+    h1Top: h1?.getBoundingClientRect().top, h1Height: h1?.getBoundingClientRect().height,
+    inputTop: input?.getBoundingClientRect().top,
+    visibleSelects: selects,
+    h3Text: h3?.textContent?.replace(/\s+/g, ' ').slice(0, 120),
+    h3Width: h3Box?.width, h3Height: h3Box?.height,
+    katexInH3: { left: kBox?.left, top: kBox?.top, width: kBox?.width, height: kBox?.height },
+    katexInsideH3Horizontally: kBox && h3Box ? (kBox.left >= h3Box.left - 1 && kBox.right <= h3Box.right + 1) : null,
+  };
+});
+console.log(JSON.stringify({ mobileKatex, mobileChecks, mobileTail: (await mp.locator('body').innerText()).replace(/\s+/g, ' ').slice(-600) }, null, 2));
+
+// mobile drawer open: model picker + nav inside drawer
+await mp.locator('button[aria-label="Open menu"]').click();
+await mp.waitForTimeout(600);
+await mp.screenshot({ path: OUT + 'chat-mobile-drawer.png' });
+const drawerSelect = await mp.locator('aside select').evaluate((s) => s.options[s.selectedIndex]?.text).catch(() => null);
+console.log(JSON.stringify({ drawerSelect }, null, 2));
+await mp.locator('button[aria-label="Close menu"]').click().catch(() => {});
+await mp.waitForTimeout(400);
+
+// study-plan: shared picker source + label not truncated
+const sp = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+sp.on('console', (m) => { if (m.type() === 'error') consoleErrors.push('[study-plan] ' + m.text().slice(0, 300)); });
+sp.on('pageerror', (e) => consoleErrors.push('[study-plan] PAGEERROR: ' + String(e).slice(0, 300)));
+await sp.goto(BASE + '/study-plan', { waitUntil: 'domcontentloaded', timeout: 30000 });
+await sp.waitForTimeout(1500);
+const studyPlanSelects = await sp.locator('select').evaluateAll((els) => els.map((s) => ({ id: s.id, label: s.options[s.selectedIndex]?.text, width: s.getBoundingClientRect().width })));
+await sp.screenshot({ path: OUT + 'study-plan.png' });
+console.log(JSON.stringify({ studyPlanSelects }, null, 2));
 
 await browser.close();
-const report = { results, consoleErrors, failedRequests };
+const report = { results, mobileChecks, drawerSelect, studyPlanSelects, consoleErrors, failedRequests };
 fs.writeFileSync(OUT + 'chat-e2e-report.json', JSON.stringify(report, null, 2));
 console.log('CONSOLE ERRORS:', consoleErrors);
 console.log('FAILED REQUESTS:', failedRequests);

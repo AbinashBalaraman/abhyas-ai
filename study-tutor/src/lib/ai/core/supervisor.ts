@@ -102,15 +102,23 @@ export class MasterSupervisorOrchestrator {
     query: string,
     context: AgentContext
   ): Promise<{ workerResults: WorkerResult[]; sources: Source[] }> {
-    const historyText = (context.history || []).map(h => h.content).join(' ').toLowerCase();
-    const q = (query + ' ' + historyText).toLowerCase();
     const workerPromises: Promise<WorkerResult>[] = [];
     const aggregatedSources: Source[] = [];
 
     const isSolvingPrecedingProblem = /\b(this problem|solve this|the above|this question|the answer|solve it|show solution|shortcut formula)\b/i.test(query);
 
-    // 1. Check if query is asking for exam details, mark allocation, dates, pattern, negative marking, eligibility, attempts, optional
-    const isExamQuery = /\b(exam|notification|admit card|dates|schedule|when is|cutoff|vacancy|vacancies|eligibility|apply|calendar|sbi|ibps|ssc|rrb|upsc|cgl|chsl|cpo|mts|steno|ntpc|alp|controller|technician|loco pilot|group d|je|po|clerk|ias|marks|mark allocation|marking scheme|negative marking|tier|prelims|mains|cbt|cbat|sectional|weightage|duration|pattern|syllabus|age limit|attempts|optional|interview|paper|neet|jee|gate|net)\b/i.test(q);
+    // 1. Exam query? Decide from the CURRENT query only. Previously the whole
+    // conversation history (including assistant rambling that happened to
+    // mention "paper"/"pattern"/"marks") was scanned, so almost every later
+    // question spuriously triggered the exam worker and gained a bogus
+    // "Exam pattern..." citation. A follow-up like "What about negative
+    // marking?" is still covered: detail word in the query + exam name in
+    // the last USER turn.
+    const examRe = /\b(exam|notification|admit card|dates|schedule|when is|cutoff|vacancy|vacancies|eligibility|apply|calendar|sbi|ibps|ssc|rrb|upsc|cgl|chsl|cpo|mts|steno|ntpc|alp|controller|technician|loco pilot|group d|je|po|clerk|ias|marks|mark allocation|marking scheme|negative marking|tier|prelims|mains|cbt|cbat|sectional|weightage|duration|pattern|syllabus|age limit|attempts|optional|interview|paper|neet|jee|gate|net)\b/i;
+    const examDetailRe = /\b(exam|notification|admit card|dates|schedule|cutoff|vacancy|eligibility|marks|mark allocation|marking scheme|negative marking|tier|prelims|mains|cbt|weightage|duration|pattern|syllabus|age limit|attempts|optional|interview|paper|sectional|calendar)\b/i;
+    const examNameRe = /\b(sbi|ibps|ssc|rrb|upsc|cgl|chsl|cpo|mts|steno|ntpc|alp|controller|technician|loco pilot|group d|clerk|ias|neet|jee|gate|net)\b/i;
+    const lastUserText = [...(context.history || [])].reverse().find(h => h.role === 'user')?.content || '';
+    const isExamQuery = examRe.test(query) || (examDetailRe.test(query) && examNameRe.test(lastUserText));
     
     if (isExamQuery && !isSolvingPrecedingProblem) {
       const examWorker = this.registry.getAgent('exam_intel');
@@ -157,7 +165,11 @@ export class MasterSupervisorOrchestrator {
       settled.forEach(r => {
         if (r.status === 'fulfilled' && r.value.success) {
           results.push(r.value);
-          if (r.value.sources) aggregatedSources.push(...r.value.sources);
+          // Only real chapter/web citations may be shown as "Cited chapters".
+          // The exam-intel worker's output is LLM context, not a chapter —
+          // aggregating it produced the bogus "Exam pattern..." chip on
+          // unrelated questions (roses / Governor-General / follow-ups).
+          if (r.value.workerId !== 'exam_intel' && r.value.sources) aggregatedSources.push(...r.value.sources);
         }
       });
 
