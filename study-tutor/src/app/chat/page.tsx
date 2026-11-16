@@ -155,7 +155,7 @@ export default function ChatPage() {
 
       {/* Chat Messages — same max-w-4xl centered column as header + input,
           so answer cards and the input bar align at a comfortable reading width. */}
-      <div className="w-full max-w-4xl mx-auto flex-1 min-h-0 overflow-y-auto mb-4 pr-1 space-y-4">
+      <div className="w-full min-w-0 max-w-4xl mx-auto flex-1 min-h-0 overflow-y-auto overflow-x-hidden mb-4 pr-1 space-y-4">
         {messages.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full text-center max-w-md mx-auto py-10">
             <div className="w-16 h-16 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center mb-4 shadow-lg">
@@ -182,7 +182,7 @@ export default function ChatPage() {
         {messages.map((msg, index) => (
           <div
             key={index}
-            className={`flex flex-col w-full rounded-2xl p-4 shadow-md transition-all ${
+            className={`flex flex-col w-full min-w-0 max-w-full rounded-2xl p-4 shadow-md transition-all ${
               msg.role === 'user'
                 ? 'bg-blue-600/10 border border-blue-500/20 ml-auto'
                 : msg.isError
@@ -199,7 +199,7 @@ export default function ChatPage() {
               </span>
             </div>
 
-            <div className="w-full text-slate-200 leading-relaxed">
+            <div className="w-full min-w-0 text-slate-200 leading-relaxed">
               <MarkdownRenderer content={msg.content} />
             </div>
 
