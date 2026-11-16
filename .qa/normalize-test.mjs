@@ -64,6 +64,24 @@ function normalizeMarkdown(text) {
   // 4. Ensure headings have a preceding blank line
   clean = clean.replace(/([^\n])\n(#{1,6}\s+[^\n]+)/g, '$1\n\n$2');
 
+  // 5. Drop decorative emoji/pictographs. environments without an emoji font
+  // (headless Chromium, some Linux desktops) render them as tofu boxes; they
+  // carry no meaning in an exam answer. Arrows (U+2190–21FF) are kept.
+  clean = clean.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '');
+
+  // 6. Unwrap a whole-answer markdown fence. The free model occasionally
+  // wraps a fully formatted answer in ```markdown ... ```; leaving the fence
+  // makes the UI show headings/bold/tables as raw text. Real code answers
+  // (python/js/...) keep their fence, and unlabelled fences are unwrapped
+  // only when they actually contain markdown headings.
+  const fenced = clean.trim().match(/^```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)\n```\s*$/);
+  if (fenced) {
+    const lang = fenced[1].toLowerCase();
+    if ((lang === '' || lang === 'markdown' || lang === 'md') && /^#{1,6}\s/m.test(fenced[2])) {
+      clean = fenced[2];
+    }
+  }
+
   return clean;
 }
 
@@ -130,6 +148,20 @@ check('bold: spaced exponent operator left alone',
 check('bold: normal bold untouched',
   'The **quick brown fox** jumps',
   (o) => o === 'The **quick brown fox** jumps');
+
+// --- decorative emoji (step 5) ---
+check('emoji stripped but arrow and text kept',
+  'Done 🙂 → next step',
+  (o) => !o.includes('🙂') && o.includes('→') && o.includes('next step'));
+
+// --- whole-answer markdown fence (step 6) ---
+check('markdown fence around whole answer unwrapped',
+  '```markdown\n# Heading\n**bold** text\n```',
+  (o) => o === '# Heading\n**bold** text');
+
+check('real code fence kept',
+  '```python\nprint("hi")\n```',
+  (o) => o.includes('```python'));
 
 console.log(failures === 0 ? 'NORMALIZE OK' : 'NORMALIZE FAIL');
 process.exit(failures === 0 ? 0 : 1);
