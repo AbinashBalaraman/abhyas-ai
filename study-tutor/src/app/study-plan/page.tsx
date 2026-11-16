@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
 import ModelPicker from '@/components/ModelPicker';
 import { getStoredModel } from '@/lib/ai/models';
@@ -12,6 +12,29 @@ export default function StudyPlanGenerator() {
   const [planModel, setPlanModel] = useState('');
   const [planError, setPlanError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [weakAreasFromDashboard, setWeakAreasFromDashboard] = useState(false);
+
+  // Carry the weak areas a student tracks on the dashboard into the planner so
+  // "add a weak area, then build a plan around it" actually works. Prefill only
+  // an empty field so a student's own edits are never overwritten.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/progress');
+        if (!res.ok) return;
+        const data = await res.json();
+        const areas: string[] = Array.isArray(data.weakAreas) ? data.weakAreas : [];
+        if (alive && areas.length > 0) {
+          setWeakAreas((cur) => (cur.trim() ? cur : areas.join(', ')));
+          setWeakAreasFromDashboard(true);
+        }
+      } catch {
+        // Planner still works with a manually typed focus list.
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
 
   // Model comes from the single shared ModelPicker (same localStorage source
   // as chat/sidebar) — read fresh at submit time, no divergent copy here.
@@ -99,6 +122,11 @@ export default function StudyPlanGenerator() {
               onChange={(e) => setWeakAreas(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-colors"
             />
+            {weakAreasFromDashboard && (
+              <p className="text-[11px] text-slate-500 mt-1.5">
+                Filled from the weak areas you track on your dashboard — edit as you like.
+              </p>
+            )}
           </div>
 
           {/* Generate Button — after all inputs so users fill the form first */}
