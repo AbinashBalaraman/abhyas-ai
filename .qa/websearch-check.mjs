@@ -151,9 +151,18 @@ async function ask(browser, vp, spec, skipIfDone) {
       .filter((x) => x.why);
     check(`${prefix} no clearly irrelevant source chips`, badLinks.length === 0,
       badLinks.map((x) => `${x.l.href} (${x.why})`).join(' | ') || 'all relevant');
+    const citedNums = [...answer.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1]));
+    const citedMatchesChip = sources.some((s) => typeof s.citation === 'number' && citedNums.includes(s.citation));
     check(`${prefix} answer mentions a source`,
-      sources.some((s) => answer.includes(s.title) || answer.includes(s.url) || answer.toLowerCase().includes('official')),
-      `first=${sources[0]?.title || 'none'}`);
+      sources.some((s) => answer.includes(s.title) || answer.includes(s.url) || answer.toLowerCase().includes('official')) || citedMatchesChip,
+      `first=${sources[0]?.title || 'none'} cites=${JSON.stringify(citedNums)}`);
+    // Every [n] the answer cites must be matchable to a numbered chip.
+    const chipNums = links.map((l) => Number(l.text.match(/^\[(\d{1,2})\]/)?.[1])).filter(Number.isFinite);
+    if (citedNums.length && chipNums.length) {
+      const missing = citedNums.filter((n) => !chipNums.includes(n));
+      check(`${prefix} every cited [n] appears on a chip`, missing.length === 0,
+        `cited=${JSON.stringify(citedNums)} chips=${JSON.stringify(chipNums)}`);
+    }
     check(`${prefix} no invented date`, invented.length === 0, `dates=${JSON.stringify(dates)} invented=${JSON.stringify(invented)}`);
   } else {
     check(`${prefix} no web search for stable concept`, sources.length === 0 && noteCount === 0 && links.length === 0,

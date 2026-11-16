@@ -87,8 +87,12 @@ export function shouldSearchWeb(query: string): SearchDecision {
   return { shouldSearch: true, reason: reasons.join('; '), categories };
 }
 
-/** Short instruction injected into the tutor's system prompt. */
-export const WEB_SEARCH_SYSTEM_RULE = `9. CURRENT INFORMATION & WEB SEARCH:
-   - For exam dates/schedules, notifications, admit cards, results, answer keys, cut-offs, vacancies, fees, deadlines, syllabus or pattern changes, current affairs, or any "latest / this year / 2026 / today" question, you MUST answer ONLY from the LIVE WEB SEARCH RESULTS block below. Cite the source URL inline (e.g. [SSC](https://ssc.gov.in)), state the date of that information, and NEVER invent a date or figure.
-   - If the search results do not contain the answer, say so plainly and point the student to the official site (ssc.gov.in, upsc.gov.in, ibps.in, rrb.gov.in) instead of guessing.
-   - For stable concept questions (e.g. "explain simple interest"), answer from theory and ignore web results.`;
+/** Short instruction injected into the tutor's system prompt.
+ *  Citations are the numbered items in the LIVE WEB SEARCH RESULTS block, and
+ *  the chat UI shows the same [n] numbers on the clickable source chips. */
+export const WEB_SEARCH_SYSTEM_RULE = `9. CURRENT INFORMATION & WEB SEARCH (numbered citations):
+   - The LIVE WEB SEARCH RESULTS block lists dated items as [1], [2], [3], newest first. For exam dates/schedules, notifications, admit cards, results, answer keys, cut-offs, vacancies, fees, deadlines, syllabus or pattern changes, current affairs, or any "latest / this year / 2026 / today" question, answer ONLY from those items.
+   - Attach the item number to EVERY current fact, e.g. "registration opens 1 August 2026 [1]". Cite only numbers that appear in the list. NEVER name a publisher, website, date, fee, vacancy figure or exam detail that is not literally in a listed item.
+   - When items disagree, lead with the figure from the NEWEST dated item and add ONE short line naming the disagreement, e.g. "Earlier report [3] said 27 July; the newer report [1] says 1 August." Do not give two different dates as if both were current.
+   - If the list does not contain the answer, say so plainly and point the student to the official site (ssc.gov.in, upsc.gov.in, ibps.in, rrb.gov.in) instead of guessing.
+   - For stable concept questions (e.g. "explain simple interest"), answer from theory and ignore the numbered list.`;

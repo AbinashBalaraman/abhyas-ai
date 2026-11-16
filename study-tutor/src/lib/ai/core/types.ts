@@ -22,6 +22,8 @@ export interface WebSource {
   provider: string;
   content?: string;
   publishedDate?: string;
+  /** 1-based number shown to the model and on the UI chip ([1], [2], …). */
+  citation?: number;
 }
 
 export interface AgentContext {

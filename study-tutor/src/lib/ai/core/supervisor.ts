@@ -9,11 +9,35 @@ import { WebResearchWorker } from '../workers/webResearchWorker';
 import { UnifiedSearchAdapter } from '../search/unifiedSearch';
 import { shouldSearchWeb, WEB_SEARCH_SYSTEM_RULE } from '../search/needSearch';
 
-/** Keep at most 3 source chips: only ones the answer actually cites, else the
- *  highest-ranked relevant results. Avoids showing sources that were fetched
- *  but never used, and hides irrelevant tail results from the student. */
+/** Newest-first ordering key for a search result (RSS pubDate / ISO date). */
+function publishedTime(s: WebSource): number {
+  const t = Date.parse(s.publishedDate || '');
+  return Number.isFinite(t) ? t : 0;
+}
+
+function publisherOf(s: WebSource): string {
+  try { return new URL(s.url).hostname.replace(/^www\./, ''); } catch { return s.provider || 'source'; }
+}
+
+/** The exact block the model sees: numbered, dated, newest-first, with the
+ *  key text from each result. The UI chips reuse the same [n] numbers. */
+function buildNumberedWebList(sources: WebSource[]): string {
+  return sources.map((s) => {
+    const date = s.publishedDate?.trim() || 'publication date not stated';
+    const key = (s.content || s.snippet || '').slice(0, 1200);
+    return `[${s.citation}] ${s.title}\nPublisher: ${publisherOf(s)}\nPublished: ${date}\nURL: ${s.url}\nKey text: ${key || '(no text available)'}`;
+  }).join('\n\n');
+}
+
+/** Show at most 3 chips: prefer the numbered items the answer actually cited
+ *  so every [n] in the answer is matchable on screen. Fall back to text
+ *  matching for models that ignore the numbering. Citation numbers are kept. */
 function selectShownSources(answer: string, sources: WebSource[]): WebSource[] {
   if (sources.length === 0) return sources;
+  const cited = new Set([...answer.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])));
+  const byNumber = sources.filter((s) => typeof s.citation === 'number' && cited.has(s.citation));
+  if (byNumber.length) return byNumber.slice(0, 3);
+
   const text = (answer || '').toLowerCase();
   const used = sources.filter((s) => {
     const url = (s.url || '').toLowerCase();
@@ -21,8 +45,6 @@ function selectShownSources(answer: string, sources: WebSource[]): WebSource[] {
     try { domain = new URL(s.url).hostname.replace(/^www\./, '').toLowerCase(); } catch { /* ignore */ }
     const title = (s.title || '').toLowerCase();
     const head = title.split(/[\s—|,-]+/).filter(Boolean).slice(0, 5).join(' ');
-    // News titles carry the publisher after an em dash ("... — NDTV"); an
-    // answer may cite the publisher by name instead of the URL or title.
     const publisher = title.split('—').pop()?.trim() || '';
     return (url.length > 12 && text.includes(url)) ||
       (domain.length > 4 && text.includes(domain)) ||
@@ -96,10 +118,15 @@ export class MasterSupervisorOrchestrator {
     if (decision.shouldSearch) {
       try {
         const searchRes = await UnifiedSearchAdapter.getInstance().search(cleanPrompt, { maxResults: 5 });
-        webText = searchRes.text;
+        // One canonical, newest-first numbered list drives BOTH the model
+        // prompt and the UI chips, so a cited [n] always matches a chip.
         webSources = searchRes.results
           .filter(r => /^https?:\/\//.test(r.url))
-          .map(r => ({ title: r.title, url: r.url, snippet: r.snippet, provider: r.provider, content: r.content, publishedDate: r.publishedDate }));
+          .map(r => ({ title: r.title, url: r.url, snippet: r.snippet, provider: r.provider, content: r.content, publishedDate: r.publishedDate }))
+          .sort((a, b) => publishedTime(b) - publishedTime(a))
+          .slice(0, 3)
+          .map((s, i) => ({ ...s, citation: i + 1 }));
+        webText = buildNumberedWebList(webSources);
       } catch (error) {
         console.warn('[supervisor] web search failed:', error instanceof Error ? error.message : error);
       }
@@ -260,7 +287,7 @@ export class MasterSupervisorOrchestrator {
     }
 
     const webBlock = webSources.length
-      ? `\n=== LIVE WEB SEARCH RESULTS (use ONLY these for current information) ===\n${webText || webSources.map(s => `• ${s.title}\nURL: ${s.url}\nSnippet: ${s.snippet}`).join('\n\n')}\nIMPORTANT: these results are the ONLY permitted source of dates/notifications. Do not supply dates from memory, textbook notes, estimated patterns or projections; if none are present in the results, say so and link the official site.\nWhen results disagree, prefer the most recently published one (check each "published" date) — e.g. if a later report says a result was DECLARED, do not repeat an older "expected soon" report.\nAdd NO post name, website, exam date, fee, marks, or figure that is not literally present in these results; if a detail is missing, omit it rather than filling it in from memory. Name the source and the date of that information for every current fact.\n`
+      ? `\n=== LIVE WEB SEARCH RESULTS (numbered, newest first — cite as [n]) ===\n${webText || buildNumberedWebList(webSources)}\nThese numbered items are the ONLY permitted source of dates, notifications and figures. Cite every current fact as [n] using the numbers above. When items disagree, lead with the newest dated item and name the disagreement in ONE line. Never cite a publisher, website, date or figure that is not in this list; omit missing details instead of filling them from memory.\n`
       : '';
 
     const today = new Date().toISOString().slice(0, 10);

@@ -11,6 +11,7 @@ interface WebSourceLink {
   snippet?: string;
   provider?: string;
   publishedDate?: string;
+  citation?: number;
 }
 
 function sourceDomain(url: string): string {
@@ -251,6 +252,9 @@ export default function ChatPage() {
                         title={`${sourceDomain(s.url)} — ${s.snippet || s.title}`}
                         className="inline-flex items-center gap-1 max-w-full bg-slate-800/80 border border-slate-700/50 hover:border-indigo-500/40 px-2 py-0.5 rounded text-[10px] font-medium"
                       >
+                        {typeof s.citation === 'number' && (
+                          <span className="shrink-0 text-indigo-300 font-bold" aria-label={`Source ${s.citation}`}>[{s.citation}]</span>
+                        )}
                         <span className="shrink-0 text-emerald-300 font-semibold">{sourceDomain(s.url)}</span>
                         <span className="text-slate-500 shrink-0" aria-hidden="true">·</span>
                         <span className="text-indigo-300 hover:text-indigo-200 truncate min-w-0">{s.title}</span>

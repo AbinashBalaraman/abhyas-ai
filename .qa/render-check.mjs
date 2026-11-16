@@ -14,6 +14,8 @@ const SHOTS = path.join(QA, 'shots');
 const FIXTURES = ['mispaired', 'unbalanced-dollar', 'bracket-stray', 'real-flint', 'real-compound', 'real-particle', 'keycap-emoji', 'live-simple-1', 'live-compound-2', 'heading-steps-longmath', 'trailing-sources'];
 const VIEWPORTS = [{ tag: 'd', width: 1440, height: 900 }, { tag: 'm', width: 390, height: 844 }];
 const FORBIDDEN = ['\\frac', '\\text{', '$$', '**', '## ', '\\[', '\\(', '\\times', '\\[', '\\]', '\u20E3', '\uFE0F'];
+// C1 fixture exercises a truncated sources footer and has no maths at all.
+const NO_MATH = new Set(['trailing-sources']);
 
 fs.mkdirSync(SHOTS, { recursive: true });
 let failures = 0;
@@ -47,7 +49,12 @@ try {
         return !!b && !b.disabled;
       }, null, { timeout: 15000 });
       await page.locator('button[type="submit"]').click();
-      await page.waitForSelector('.prose-container .katex', { timeout: 15000 });
+      // Wait for the rendered answer rather than KaTeX: some fixtures (C1)
+      // deliberately contain no maths.
+      await page.waitForFunction(() => {
+        const cs = [...document.querySelectorAll('.prose-container')];
+        return (cs[cs.length - 1]?.innerText || '').trim().length > 20;
+      }, null, { timeout: 15000 });
       await page.locator('[aria-label="Loading"]').waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(250);
 
@@ -76,7 +83,7 @@ try {
       for (const needle of FORBIDDEN) {
         if (dom.text.includes(needle)) problems.push(`visible raw ${JSON.stringify(needle)}`);
       }
-      if (!dom.displays.length) problems.push('no display math rendered');
+      if (!NO_MATH.has(name) && !dom.displays.length) problems.push('no display math rendered');
       dom.displays.forEach((d, i) => {
         if (!d.content) problems.push(`empty .katex-display #${i}`);
         if (!d.hasKatex) problems.push(`.katex-display #${i} has no .katex child`);
