@@ -27,8 +27,8 @@ function normalizeMarkdown(text: string): string {
   clean = clean.replace(/(\|[-:\s|]+\|)\s*(\|[^\n]+\|)/g, '$1\n$2');
 
   // 3. Normalize LaTeX display math \[ ... \] to $$ ... $$ and \( ... \) to $ ... $
-  clean = clean.replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, '$$\n$1\n$$');
-  clean = clean.replace(/\\\(\s*([\s\S]*?)\s*\\\)/g, '$$$1$$');
+  clean = clean.replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_m, g) => `$$\n${g}\n$$`);
+  clean = clean.replace(/\\\(\s*([\s\S]*?)\s*\\\)/g, (_m, g) => `$${g}$`);
 
   // 4. Ensure headings have a preceding blank line
   clean = clean.replace(/([^\n])\n(#{1,6}\s+[^\n]+)/g, '$1\n\n$2');
@@ -135,25 +135,29 @@ export default function MarkdownRenderer({ content, className = '' }: MarkdownRe
             </li>
           ),
 
-          // Code
+          // Code: react-markdown wraps block code in <pre>; style <pre> here and
+          // keep <code> as a plain inline element to avoid <div> inside <pre>.
+          pre: ({ children }: any) => (
+            <pre className="my-3 rounded-xl overflow-x-auto border border-slate-800 bg-slate-950 p-4 text-xs font-mono text-slate-200">
+              {children}
+            </pre>
+          ),
           code: ({ className, children, ...props }: any) => {
-            const isInline = !className;
-            if (isInline) {
+            const isBlock = typeof className === 'string' && className.includes('language-');
+            if (isBlock) {
               return (
-                <code
-                  className="bg-slate-800/80 text-indigo-300 px-1.5 py-0.5 rounded text-xs font-mono border border-slate-700/50"
-                  {...props}
-                >
+                <code className="block whitespace-pre" {...props}>
                   {children}
                 </code>
               );
             }
             return (
-              <div className="my-3 rounded-xl overflow-hidden border border-slate-800 bg-slate-950 p-4">
-                <code className="text-xs font-mono text-slate-200 block overflow-x-auto" {...props}>
-                  {children}
-                </code>
-              </div>
+              <code
+                className="bg-slate-800/80 text-indigo-300 px-1.5 py-0.5 rounded text-xs font-mono border border-slate-700/50"
+                {...props}
+              >
+                {children}
+              </code>
             );
           },
 

@@ -1,24 +1,26 @@
-import { getUserProgress, saveUserProgress } from '@/lib/db';
+import { getUserProgress, saveUserProgress, isDatabaseConfigured } from '@/lib/db';
 import { NextResponse } from 'next/server';
 
+/**
+ * User progress (weak areas etc.).
+ * Honest defaults: a fresh user has 0 / empty. Nothing is pre-filled with
+ * fake activity. `storage` tells the UI whether data is in PostgreSQL
+ * or in the server's in-memory fallback.
+ */
 export async function GET() {
   try {
-    // Fetch individual progress metrics from user_progress table
-    const chaptersReadVal = await getUserProgress('chapters_read', '24');
-    const quizzesTakenVal = await getUserProgress('quizzes_taken', '8');
-    const weakAreasVal = await getUserProgress('weak_areas', '["Algebra", "Ohm\'s Law", "RBI Monetary Policy"]');
-    const completionPercentageVal = await getUserProgress('completion_percentage', '28');
-    const weeklyProgressVal = await getUserProgress(
-      'weekly_progress',
-      '[{"week": "Week 1", "score": 65}, {"week": "Week 2", "score": 72}, {"week": "Week 3", "score": 85}, {"week": "Week 4", "score": 90}]'
-    );
+    const weakAreasVal = await getUserProgress('weak_areas', '[]');
+    let weakAreas: string[] = [];
+    try {
+      weakAreas = JSON.parse(weakAreasVal);
+      if (!Array.isArray(weakAreas)) weakAreas = [];
+    } catch {
+      weakAreas = [];
+    }
 
     return NextResponse.json({
-      chaptersRead: parseInt(chaptersReadVal),
-      quizzesTaken: parseInt(quizzesTakenVal),
-      weakAreas: JSON.parse(weakAreasVal),
-      completionPercentage: parseInt(completionPercentageVal),
-      weeklyProgress: JSON.parse(weeklyProgressVal)
+      weakAreas,
+      storage: isDatabaseConfigured() ? 'database' : 'in-memory',
     });
   } catch (error: any) {
     return NextResponse.json(
@@ -34,11 +36,10 @@ export async function POST(request: Request) {
     if (!key) {
       return NextResponse.json({ error: "Key is required" }, { status: 400 });
     }
-    
-    // Save to PostgreSQL DB
+
     await saveUserProgress(key, typeof value === 'string' ? value : JSON.stringify(value));
-    
-    return NextResponse.json({ success: true });
+
+    return NextResponse.json({ success: true, storage: isDatabaseConfigured() ? 'database' : 'in-memory' });
   } catch (error: any) {
     return NextResponse.json(
       { error: "Failed to save progress: " + error.message },

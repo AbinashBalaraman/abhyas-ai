@@ -1,0 +1,38 @@
+/**
+ * Client-safe model picker options. Every value is a real OpenRouter
+ * model id routed through /api/chat + /api/study-plan (see
+ * src/lib/ai/openrouter.ts). 'openrouter/free' is the free router and
+ * resolves to OPENROUTER_MODEL on the server when set.
+ */
+export const MODEL_OPTIONS = [
+  { value: 'openrouter/free', label: 'OpenRouter free router (auto)' },
+  { value: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B (OpenRouter free)' },
+  { value: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning (OpenRouter free)' },
+] as const;
+
+export const DEFAULT_MODEL = 'openrouter/free';
+export const MODEL_STORAGE_KEY = 'preferred_model';
+export const MODEL_CHANGED_EVENT = 'abhyas:modelChanged';
+
+export function getStoredModel(): string {
+  try {
+    const saved = localStorage.getItem(MODEL_STORAGE_KEY);
+    if (saved && MODEL_OPTIONS.some((o) => o.value === saved)) return saved;
+  } catch {
+    // localStorage unavailable
+  }
+  return DEFAULT_MODEL;
+}
+
+export function storeModel(value: string): void {
+  try {
+    localStorage.setItem(MODEL_STORAGE_KEY, value);
+  } catch {
+    // ignore
+  }
+  try {
+    window.dispatchEvent(new CustomEvent(MODEL_CHANGED_EVENT, { detail: value }));
+  } catch {
+    // ignore
+  }
+}

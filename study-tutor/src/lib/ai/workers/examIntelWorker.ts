@@ -1,98 +1,59 @@
 import { AgentExecutionParams, DomainAgentPlugin, WorkerResult } from '../core/types';
+import { callOpenRouter } from '../openrouter';
 
 export class ExamIntelWorker implements DomainAgentPlugin {
   public readonly key = 'exam_intel';
   public readonly name = 'Exam Intelligence Specialist';
-  public readonly description = 'Dynamically retrieves verified exam patterns, notification updates, mark allocations, and syllabus details for any competitive examination via real-time intelligence extraction.';
+  public readonly description = 'Retrieves exam patterns, mark allocations, and syllabus details for competitive examinations via the OpenRouter model (general knowledge, no live web fetch).';
   public readonly domainCategory = 'EXAM_INTEL';
 
   async execute(params: AgentExecutionParams): Promise<WorkerResult> {
     const { instruction, context } = params;
 
-    // 1. Resolve active topic/exam across multi-turn context (most recent turns + current query)
+    // Resolve active topic/exam across multi-turn context (most recent turns + current query)
     const historyTurns = (context?.history || []).slice(-4).map(h => h.content);
     const combinedContext = [...historyTurns, instruction].join(' ');
 
-    const geminiKey = process.env.GEMINI_API_KEY || '';
-    const openCodeKey = process.env.OPENCODE_ZEN_API_KEY || process.env.OPENAI_API_KEY || '';
-
     let extractedData = '';
-    let resolvedExamTitle = instruction;
 
-    // 2. Perform Dynamic Factual Extraction across Multi-Tier Models
-    if (geminiKey) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${geminiKey}`,
+    try {
+      const result = await callOpenRouter(
+        [
           {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(3500),
-            body: JSON.stringify({
-              systemInstruction: {
-                parts: [{
-                  text: `You are an expert Competitive Examination Intelligence Specialist.
-Extract the factual, accurate examination blueprint, stage-by-stage mark allocation, question counts, duration, negative marking, qualifying cutoffs, and selection criteria for the specific exam or post requested.
-Output clean, structured factual details with exact figures and section breakdowns. Do not use generic filler or greetings.`
-                }]
-              },
-              contents: [
-                {
-                  role: 'user',
-                  parts: [{ text: `Provide the exact mark allocation, exam pattern, stages, and selection criteria for:\nUser Context: ${combinedContext}\nCurrent Instruction: ${instruction}` }]
-                }
-              ],
-              generationConfig: {
-                temperature: 0.1,
-                maxOutputTokens: 1000
-              }
-            })
-          }
-        );
-
-        if (res.ok) {
-          const data = await res.json();
-          extractedData = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            role: 'user',
+            content: `Provide the exact mark allocation, exam pattern, stages, and selection criteria for:\nUser Context: ${combinedContext}\nCurrent Instruction: ${instruction}`,
+          },
+        ],
+        {
+          model: 'openrouter/free',
+          system:
+            'You are an expert Competitive Examination Intelligence Specialist. Extract the factual, accurate examination blueprint, stage-by-stage mark allocation, question counts, duration, negative marking, qualifying cutoffs, and selection criteria for the specific exam or post requested. Output clean, structured factual details with exact figures and section breakdowns. Do not use generic filler or greetings.',
+          temperature: 0.1,
+          maxTokens: 1500,
+          timeoutMs: 30_000,
         }
-      } catch (e) {
-        // Fall through to OpenCode tier
-      }
+      );
+      extractedData = result.text;
+    } catch (e: any) {
+      // No data: report failure so the supervisor skips this worker.
+      // The final gateway call will surface a clear error if the provider is down.
+      return {
+        success: false,
+        workerId: this.key,
+        data: {},
+        sources: [],
+        error: e?.message || 'Exam intel lookup failed',
+      };
     }
 
-    if (!extractedData && openCodeKey) {
-      try {
-        const res = await fetch('https://opencode.ai/zen/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${openCodeKey}`
-          },
-          signal: AbortSignal.timeout(3500),
-          body: JSON.stringify({
-            model: 'nemotron-3.5-lightning-free',
-            messages: [
-              {
-                role: 'system',
-                content: 'You are an expert Competitive Examination Intelligence Specialist. Extract the factual, accurate examination blueprint, stage-by-stage mark allocation, question counts, duration, negative marking, qualifying cutoffs, and selection criteria for the requested exam. Output clean, structured facts with exact figures.'
-              },
-              {
-                role: 'user',
-                content: `Provide the exact mark allocation, exam pattern, stages, and selection criteria for:\nContext: ${combinedContext}\nCurrent Instruction: ${instruction}`
-              }
-            ],
-            temperature: 0.1,
-            max_tokens: 1000
-          })
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          let content = data.choices?.[0]?.message?.content || '';
-          extractedData = content.replace(/^Here's a thinking process:[\s\S]*?(?=\n\n|\n[A-Z#*])/i, '').trim();
-        }
-      } catch (e) {
-        // Fallback gracefully
-      }
+    if (!extractedData) {
+      return {
+        success: false,
+        workerId: this.key,
+        data: {},
+        sources: [],
+        error: 'Exam intel lookup returned no data',
+      };
     }
 
     return {
@@ -101,12 +62,12 @@ Output clean, structured factual details with exact figures and section breakdow
       data: {
         examQuery: instruction,
         activeContext: combinedContext,
-        examIntelligence: extractedData || `Official examination pattern and selection criteria for ${instruction}.`
+        examIntelligence: extractedData,
       },
       sources: [{
-        title: `Official Examination Notification & Scheme of Exam`,
+        title: `Exam pattern answered by AI model (not a live web fetch)`,
         subject: `Exam Blueprint & Mark Allocation (${instruction})`,
-        path: 'https://official.gov.in/'
+        path: ''
       }]
     };
   }

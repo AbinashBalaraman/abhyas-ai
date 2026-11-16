@@ -11,12 +11,13 @@ export { UnifiedSearchAdapter } from './search/unifiedSearch';
  */
 export async function getAnswer(
   question: string,
-  model: string = 'deepseek-v4-flash-free',
+  model: string = 'openrouter/free',
   chatHistory: Array<{ role: string; content: string }> = [],
   sessionId: string = 'default'
 ): Promise<{
   response: string;
   sources: Source[];
+  model: string;
 }> {
   const supervisor = MasterSupervisorOrchestrator.getInstance();
   return supervisor.process(question, sessionId, model, chatHistory);

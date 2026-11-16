@@ -47,9 +47,9 @@ export class MasterSupervisorOrchestrator {
   async process(
     userPrompt: string,
     sessionId: string = 'default',
-    preferredModel: string = 'gemini-flash-lite-latest',
+    preferredModel: string = 'openrouter/free',
     clientProvidedHistory: Array<{ role: string; content: string }> = []
-  ): Promise<{ response: string; sources: Source[] }> {
+  ): Promise<{ response: string; sources: Source[]; model: string }> {
     const cleanPrompt = userPrompt.trim();
 
     // 1. Load multi-turn conversation history (last 12 turns for continuous context)
@@ -79,12 +79,10 @@ export class MasterSupervisorOrchestrator {
     ];
 
     // 4. Generate Master LLM Conversational Response
+    // Throws AIProviderError on failure — the API route shows a clear error.
+    // There is deliberately no canned fallback answer here.
     const modelResult = await this.gateway.executeChat(messages, systemPrompt, preferredModel);
-    let finalResponse = modelResult.text;
-
-    if (!finalResponse) {
-      finalResponse = `Regarding "${cleanPrompt}": Would you like me to walk through the mark allocation, syllabus breakdown, core concepts, or practice questions?`;
-    }
+    const finalResponse = modelResult.text;
 
     // 5. Append Turn to Session Memory (save original cleanPrompt for human readability)
     await this.memory.appendTurn(sessionId, 'user', cleanPrompt);
@@ -92,7 +90,8 @@ export class MasterSupervisorOrchestrator {
 
     return {
       response: finalResponse,
-      sources
+      sources,
+      model: modelResult.provider
     };
   }
 
@@ -189,11 +188,12 @@ export class MasterSupervisorOrchestrator {
         activeExamContext = `\nCRITICAL CONTEXT: The user is asking about "${examResult.data.examTitle}". Answer specifically for this exam using the verified figures provided below. DO NOT ask which exam they are referring to.\n`;
       }
 
-      verifiedDataBlock = `\n=== VERIFIED FACTUAL EXAM & KNOWLEDGE DATA ===\n${workerResults.map(r => `[Tool: ${r.workerId}]\n${JSON.stringify(r.data, null, 2)}`).join('\n\n')}\n`;
+      verifiedDataBlock = `\n=== RETRIEVED STUDY DATA (textbook excerpts + model exam notes) ===\n${workerResults.map(r => `[Tool: ${r.workerId}]\n${JSON.stringify(r.data, null, 2)}`).join('\n\n')}\n`;
     }
 
+    const today = new Date().toISOString().slice(0, 10);
     return `You are Abhyas AI, an intelligent, empathetic, and highly knowledgeable personal study and competitive exam tutor.
-CURRENT REAL-WORLD DATE: August 2026${activeExamContext}
+CURRENT REAL-WORLD DATE: ${today}${activeExamContext}
 
 === STRICT CONVERSATIONAL GUIDELINES ===
 1. Speak naturally, warmly, and like an expert human mentor. Maintain seamless conversational continuity across long multi-turn chats.

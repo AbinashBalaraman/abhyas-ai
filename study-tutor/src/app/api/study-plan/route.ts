@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { callLLM } from '@/lib/ai/llm';
+import { AIProviderError } from '@/lib/ai/openrouter';
 
 export async function POST(request: Request) {
   try {
-    const { examType, weakAreas, model = 'deepseek-free' } = await request.json();
-    
+    const { examType, weakAreas, model = 'openrouter/free' } = await request.json();
+
     if (!examType) {
       return NextResponse.json(
         { error: "Exam type is required" },
@@ -13,9 +14,7 @@ export async function POST(request: Request) {
     }
 
     const weakAreasClause = weakAreas
-      ? `The student has identified these weak areas: ${weakAreas}. Focus more on these topics.
-
-`
+      ? `The student has identified these weak areas: ${weakAreas}. Focus more on these topics.\n\n`
       : '';
 
     const systemPrompt = `You are an expert academic advisor and study planner for Indian Competitive Exams (SSC, RRB, Banking, UPSC, etc.).
@@ -37,10 +36,16 @@ Format the plan in beautiful, clean markdown with clear headings, bold text, bul
 `;
 
     const plan = await callLLM(model, systemPrompt, userMessage);
-    
+
     return NextResponse.json({ plan });
   } catch (error: any) {
     console.error('Error in study plan API route:', error);
+    if (error instanceof AIProviderError) {
+      return NextResponse.json(
+        { error: `AI study planner unavailable: ${error.message}`, code: 'AI_UNAVAILABLE' },
+        { status: 502 }
+      );
+    }
     return NextResponse.json(
       { error: "Failed to generate study plan: " + error.message },
       { status: 500 }
@@ -48,4 +53,4 @@ Format the plan in beautiful, clean markdown with clear headings, bold text, bul
   }
 }
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 180;
