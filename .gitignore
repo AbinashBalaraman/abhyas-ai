@@ -111,3 +111,15 @@ Thumbs.db
 .clinerules/
 .kilocode/
 .roo/
+
+# --------------------------------------------------------------------
+# 8. QA evidence (screenshots/logs ignored; e2e script + PROGRESS kept)
+# --------------------------------------------------------------------
+.qa/*.png
+.qa/screenshots/
+.qa/screenshots-*/
+.qa/*.log
+.qa/.qa/
+
+!.qa/e2e.mjs
+!.qa/PROGRESS.md

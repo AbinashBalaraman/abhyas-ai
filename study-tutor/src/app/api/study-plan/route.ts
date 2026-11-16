@@ -35,9 +35,9 @@ The plan must:
 Format the plan in beautiful, clean markdown with clear headings, bold text, bullet points, and tables where appropriate.
 `;
 
-    const plan = await callLLM(model, systemPrompt, userMessage);
+    const { text: plan, model: modelUsed } = await callLLM(model, systemPrompt, userMessage);
 
-    return NextResponse.json({ plan });
+    return NextResponse.json({ plan, model: modelUsed });
   } catch (error: any) {
     console.error('Error in study plan API route:', error);
     if (error instanceof AIProviderError) {

@@ -1,61 +1,78 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
+import { MODEL_OPTIONS, DEFAULT_MODEL, getStoredModel, storeModel, MODEL_CHANGED_EVENT } from '@/lib/ai/models';
 
 export default function StudyPlanGenerator() {
   const [examType, setExamType] = useState('');
   const [weakAreas, setWeakAreas] = useState('');
-  const [model, setModel] = useState('deepseek-free');
+  const [model, setModel] = useState(DEFAULT_MODEL);
   const [plan, setPlan] = useState('');
+  const [planModel, setPlanModel] = useState('');
+  const [planError, setPlanError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    setModel(getStoredModel());
+    const onChange = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail) setModel(detail);
+    };
+    window.addEventListener(MODEL_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(MODEL_CHANGED_EVENT, onChange);
+  }, []);
 
   const handleGenerate = async () => {
     if (!examType) return;
-    
+
     setIsLoading(true);
     setPlan('');
+    setPlanError('');
+    setPlanModel('');
     try {
       const response = await fetch('/api/study-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ examType, weakAreas, model }),
       });
-      
-      const data = await response.json();
+
+      const data = await response.json().catch(() => ({}));
       if (response.ok) {
         setPlan(data.plan);
+        setPlanModel(data.model || model);
       } else {
         throw new Error(data.error || 'Server error');
       }
     } catch (error: any) {
-      setPlan(`❌ Failed to generate study plan: ${error.message}. Please try again.`);
+      setPlanError(`Failed to generate study plan: ${error.message}. Please try again.`);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-950 text-slate-100 p-6">
+    <div className="w-full bg-slate-950 text-slate-100 p-4 sm:p-6">
       <div className="max-w-4xl mx-auto w-full space-y-6">
         {/* Header */}
         <div className="pb-4 border-b border-slate-800">
-          <h1 className="text-3xl font-extrabold bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
+          <h1 className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
             Personalized Study Planner
           </h1>
-          <p className="text-sm text-slate-400 mt-1">Generate a highly structured 4-week learning roadmap customized to your weak areas</p>
+          <p className="text-sm text-slate-400 mt-1">Generate a structured 4-week learning roadmap customized to your weak areas</p>
         </div>
-        
+
         {/* Input Panel */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl backdrop-blur-md space-y-5">
+        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Exam Dropdown */}
             <div>
-              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Exam Target</label>
+              <label htmlFor="exam-type" className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Exam Target</label>
               <select
+                id="exam-type"
                 value={examType}
                 onChange={(e) => setExamType(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-850 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
               >
                 <option value="">Select Exam</option>
                 <option value="SSC CGL">SSC CGL</option>
@@ -69,17 +86,19 @@ export default function StudyPlanGenerator() {
 
             {/* Model Dropdown */}
             <div>
-              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">AI Generator Model</label>
+              <label htmlFor="plan-model" className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">AI Generator Model</label>
               <select
+                id="plan-model"
                 value={model}
-                onChange={(e) => setModel(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-850 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
+                onChange={(e) => {
+                  setModel(e.target.value);
+                  storeModel(e.target.value);
+                }}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
               >
-                <option value="deepseek-free">OpenCode Flash (DeepSeek)</option>
-                <option value="gemini">Google Gemini 2.5 Flash</option>
-                <option value="mimo-free">Mimo v2.5 Free</option>
-                <option value="ollama">Local Ollama (Qwen 2.5)</option>
-                <option value="mistral">Mistral Large (Fallback)</option>
+                {MODEL_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
               </select>
             </div>
 
@@ -88,7 +107,7 @@ export default function StudyPlanGenerator() {
               <button
                 onClick={handleGenerate}
                 disabled={isLoading || !examType}
-                className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-sm h-[42px] rounded-xl shadow-lg hover:shadow-indigo-500/10 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-sm h-[42px] rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
               >
                 {isLoading ? (
                   <>
@@ -96,42 +115,47 @@ export default function StudyPlanGenerator() {
                     <span>Generating Plan...</span>
                   </>
                 ) : (
-                  <>
-                    <span>Create Roadmap</span>
-                    <span>📅</span>
-                  </>
+                  <span>Create Roadmap</span>
                 )}
               </button>
             </div>
           </div>
-          
+
           {/* Weak Areas Input */}
           <div>
-            <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+            <label htmlFor="weak-areas" className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
               Focus / Weak Topics (Optional)
             </label>
             <input
+              id="weak-areas"
               type="text"
               placeholder="e.g. Algebra, Syllogism, Reading Comprehension, Indian Polity, RBI Circulars"
               value={weakAreas}
               onChange={(e) => setWeakAreas(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-850 rounded-xl px-4 py-2.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-colors"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-colors"
             />
           </div>
         </div>
-        
+
+        {/* Error */}
+        {planError && (
+          <div className="bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm rounded-2xl px-5 py-4">
+            {planError}
+          </div>
+        )}
+
         {/* Output Roadmap Panel */}
         {plan && (
-          <div className="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-6 shadow-2xl backdrop-blur-md animate-fade-in space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800/50">
-              <h2 className="font-bold text-lg text-slate-200 flex items-center gap-1.5">
-                <span>📋</span> Your 4-Week Custom Roadmap
-              </h2>
-              <span className="text-xs text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20 font-medium">
-                Generated with {model.toUpperCase()}
-              </span>
+          <div className="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-4 sm:p-6 shadow-2xl space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/50">
+              <h2 className="font-bold text-lg text-slate-200">Your 4-Week Custom Roadmap</h2>
+              {planModel && (
+                <span className="text-xs text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20 font-medium break-all">
+                  via {planModel}
+                </span>
+              )}
             </div>
-            
+
             <div className="w-full text-slate-200 leading-relaxed">
               <MarkdownRenderer content={plan} />
             </div>

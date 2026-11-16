@@ -1,283 +1,224 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import { BookIcon, LayersIcon, TargetIcon, ChartIcon } from '@/components/icons';
 
-interface WeeklyScore {
-  week: string;
-  score: number;
-}
+const READ_KEY = 'abhyas_read_chapters';
+const MASTERED_KEY = 'mastered_flashcards';
 
-interface UserProgress {
-  chaptersRead: number;
-  quizzesTaken: number;
-  weakAreas: string[];
-  completionPercentage: number;
-  weeklyProgress: WeeklyScore[];
+function loadCount(key: string): number {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
 }
 
 export default function Dashboard() {
-  const [progress, setProgress] = useState<UserProgress>({
-    chaptersRead: 0,
-    quizzesTaken: 0,
-    weakAreas: [],
-    completionPercentage: 0,
-    weeklyProgress: []
-  });
+  const [weakAreas, setWeakAreas] = useState<string[]>([]);
+  const [storage, setStorage] = useState<'database' | 'in-memory' | ''>('');
   const [newWeakArea, setNewWeakArea] = useState('');
+  const [readCount, setReadCount] = useState(0);
   const [masteredCount, setMasteredCount] = useState(0);
+  const [totalChapters, setTotalChapters] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load progress and flashcard metrics on mount
   useEffect(() => {
     const loadDashboardData = async () => {
       setIsLoading(true);
+      setReadCount(loadCount(READ_KEY));
+      setMasteredCount(loadCount(MASTERED_KEY));
       try {
-        const response = await fetch('/api/progress');
-        if (response.ok) {
-          const data = await response.json();
-          setProgress(data);
+        const [progressRes, chaptersRes] = await Promise.all([
+          fetch('/api/progress').catch(() => null),
+          fetch('/api/chapters').catch(() => null),
+        ]);
+        if (progressRes && progressRes.ok) {
+          const data = await progressRes.json();
+          setWeakAreas(data.weakAreas || []);
+          setStorage(data.storage || '');
+        }
+        if (chaptersRes && chaptersRes.ok) {
+          const data = await chaptersRes.json();
+          setTotalChapters(data.total || 0);
         }
       } catch (error) {
-        console.error('Failed to fetch dashboard progress:', error);
+        console.error('Failed to fetch dashboard data:', error);
       } finally {
         setIsLoading(false);
       }
     };
-    
-    // Load flashcard mastered count from localStorage
-    const savedMastered = localStorage.getItem('mastered_flashcards');
-    if (savedMastered) {
-      try {
-        const ids = JSON.parse(savedMastered);
-        setMasteredCount(ids.length || 0);
-      } catch (e) {
-        console.error(e);
-      }
-    }
 
     loadDashboardData();
   }, []);
 
-  const handleAddWeakArea = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newWeakArea.trim() || progress.weakAreas.includes(newWeakArea.trim())) return;
-    
-    const updatedAreas = [...progress.weakAreas, newWeakArea.trim()];
-    setProgress(prev => ({
-      ...prev,
-      weakAreas: updatedAreas
-    }));
-    setNewWeakArea('');
-
+  const saveWeakAreas = async (updatedAreas: string[]) => {
+    setWeakAreas(updatedAreas);
     try {
-      await fetch('/api/progress', {
+      const res = await fetch('/api/progress', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ key: 'weak_areas', value: updatedAreas })
       });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.storage) setStorage(data.storage);
+      }
     } catch (error) {
       console.error('Failed to save weak area:', error);
     }
   };
 
-  const handleRemoveWeakArea = async (areaToRemove: string) => {
-    const updatedAreas = progress.weakAreas.filter(a => a !== areaToRemove);
-    setProgress(prev => ({
-      ...prev,
-      weakAreas: updatedAreas
-    }));
+  const handleAddWeakArea = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = newWeakArea.trim();
+    if (!value || weakAreas.includes(value)) return;
+    setNewWeakArea('');
+    await saveWeakAreas([...weakAreas, value]);
+  };
 
-    try {
-      await fetch('/api/progress', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: 'weak_areas', value: updatedAreas })
-      });
-    } catch (error) {
-      console.error('Failed to remove weak area:', error);
-    }
+  const handleRemoveWeakArea = async (areaToRemove: string) => {
+    await saveWeakAreas(weakAreas.filter(a => a !== areaToRemove));
   };
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-950 text-slate-100">
-        <div className="w-10 h-10 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+      <div className="flex items-center justify-center min-h-[50vh] bg-slate-950 text-slate-100">
+        <div className="w-10 h-10 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" role="status" aria-label="Loading"></div>
       </div>
     );
   }
 
-  // Calculate SVG dimensions for the weekly progress chart
-  const chartHeight = 140;
-  const chartWidth = 360;
-  const padding = 30;
+  const completionPercentage = totalChapters > 0
+    ? Math.round((readCount / totalChapters) * 100)
+    : 0;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-6">
+    <div className="w-full bg-slate-950 text-slate-100 p-4 sm:p-6">
       <div className="max-w-5xl mx-auto space-y-6">
         {/* Header */}
         <div className="pb-4 border-b border-slate-800">
-          <h1 className="text-3xl font-extrabold bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
+          <h1 className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
             Your Learning Dashboard
           </h1>
-          <p className="text-sm text-slate-400 mt-1">Real-time study metrics, syllabus tracking, and active concept gaps</p>
+          <p className="text-sm text-slate-400 mt-1">
+            Your real progress: chapters read, cards mastered and weak areas you track.
+            {storage && (
+              <span className="text-xs text-slate-500">
+                {' '}(weak areas stored: {storage === 'database' ? 'PostgreSQL' : 'in-memory, resets on server restart'})
+              </span>
+            )}
+          </p>
         </div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Chapters Read */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg backdrop-blur-sm flex flex-col justify-between">
-            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Chapters Read</div>
-            <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-4xl font-extrabold text-blue-400">{progress.chaptersRead}</span>
-              <span className="text-xs text-slate-500">out of 87</span>
+          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between">
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <BookIcon className="w-4 h-4 text-blue-400" /> Chapters Read
             </div>
-            <div className="w-full bg-slate-850 h-1.5 rounded-full mt-3 overflow-hidden">
-              <div 
-                className="bg-blue-500 h-full rounded-full transition-all duration-500" 
-                style={{ width: `${Math.min(100, (progress.chaptersRead / 87) * 100)}%` }}
+            <div className="flex items-baseline gap-2 mt-2">
+              <span className="text-4xl font-extrabold text-blue-400">{readCount}</span>
+              <span className="text-xs text-slate-500">out of {totalChapters || '—'}</span>
+            </div>
+            <div className="w-full bg-slate-800 h-1.5 rounded-full mt-3 overflow-hidden">
+              <div
+                className="bg-blue-500 h-full rounded-full transition-all duration-500"
+                style={{ width: `${Math.min(100, completionPercentage)}%` }}
               ></div>
             </div>
+            <a href="/chapters" className="text-[11px] text-indigo-300 hover:text-indigo-200 mt-2">Read chapters →</a>
           </div>
 
-          {/* Quizzes Taken */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg backdrop-blur-sm flex flex-col justify-between">
-            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Practice Sets Taken</div>
-            <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-4xl font-extrabold text-indigo-400">{progress.quizzesTaken}</span>
-              <span className="text-xs text-slate-500">sets completed</span>
+          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between">
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <LayersIcon className="w-4 h-4 text-purple-400" /> Cards Mastered
             </div>
-            <div className="text-[10px] text-slate-500 mt-3 flex items-center gap-1">
-              <span>🎯 Keep it up to build accuracy</span>
-            </div>
-          </div>
-
-          {/* Flashcards Mastered */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg backdrop-blur-sm flex flex-col justify-between">
-            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Cards Mastered</div>
             <div className="flex items-baseline gap-2 mt-2">
               <span className="text-4xl font-extrabold text-purple-400">{masteredCount}</span>
-              <span className="text-xs text-slate-500">key formulas</span>
+              <span className="text-xs text-slate-500">flashcards</span>
             </div>
-            <div className="text-[10px] text-slate-500 mt-3 flex items-center gap-1">
-              <span>🎴 Master active-recall metrics</span>
+            <a href="/flashcards" className="text-[11px] text-indigo-300 hover:text-indigo-200 mt-3">Practice flashcards →</a>
+          </div>
+
+          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between">
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <TargetIcon className="w-4 h-4 text-emerald-400" /> Syllabus Completion
+            </div>
+            <div className="flex items-baseline gap-2 mt-2">
+              <span className="text-4xl font-extrabold text-emerald-400">{completionPercentage}%</span>
+              <span className="text-xs text-slate-500">of chapters read</span>
+            </div>
+            <div className="w-full bg-slate-800 h-1.5 rounded-full mt-3 overflow-hidden">
+              <div
+                className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+                style={{ width: `${completionPercentage}%` }}
+              ></div>
             </div>
           </div>
 
-          {/* Completion Percentage */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg backdrop-blur-sm flex flex-col justify-between">
-            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Syllabus Completion</div>
+          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between">
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <ChartIcon className="w-4 h-4 text-rose-400" /> Weak Areas Tracked
+            </div>
             <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-4xl font-extrabold text-emerald-400">{progress.completionPercentage}%</span>
-              <span className="text-xs text-slate-500">overall</span>
+              <span className="text-4xl font-extrabold text-rose-400">{weakAreas.length}</span>
+              <span className="text-xs text-slate-500">topics</span>
             </div>
-            <div className="w-full bg-slate-850 h-1.5 rounded-full mt-3 overflow-hidden">
-              <div 
-                className="bg-emerald-500 h-full rounded-full transition-all duration-500" 
-                style={{ width: `${progress.completionPercentage}%` }}
-              ></div>
-            </div>
+            <p className="text-[11px] text-slate-500 mt-3">Use them to focus your study plan →</p>
           </div>
         </div>
 
-        {/* Lower Dashboard panels */}
+        {/* Lower panels */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Weekly Progress Chart */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl backdrop-blur-sm space-y-4">
-            <h2 className="font-bold text-lg text-slate-200 flex items-center gap-2">
-              <span>📈</span> Weekly Accuracy Scores
-            </h2>
-            
-            <div className="flex items-center justify-center p-2 bg-slate-950/40 rounded-xl border border-slate-800/50">
-              {progress.weeklyProgress.length === 0 ? (
-                <div className="h-40 flex items-center justify-center text-slate-500 text-sm">
-                  No weekly activity recorded.
+          {/* Activity panel — honest empty state (no quiz tracking exists yet) */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+            <h2 className="font-bold text-lg text-slate-200">Study Activity</h2>
+            <div className="flex items-center justify-center p-6 bg-slate-950/40 rounded-xl border border-slate-800/50 text-center">
+              <div>
+                <p className="text-sm text-slate-400">
+                  {readCount === 0 && masteredCount === 0
+                    ? 'No activity yet. Read a chapter or master a flashcard and it will show up here.'
+                    : `${readCount} chapter${readCount === 1 ? '' : 's'} read · ${masteredCount} flashcard${masteredCount === 1 ? '' : 's'} mastered. Keep going!`}
+                </p>
+                <p className="text-xs text-slate-500 mt-2">
+                  Quiz / mock-test scoring is not implemented yet, so there is no accuracy chart.
+                </p>
+                <div className="flex flex-wrap justify-center gap-2 mt-4">
+                  <a href="/chapters" className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg transition-colors">Browse chapters</a>
+                  <a href="/chat" className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg transition-colors">Ask the tutor</a>
                 </div>
-              ) : (
-                <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} className="w-full h-auto">
-                  {/* Grid Lines */}
-                  <line x1={padding} y1={chartHeight - padding} x2={chartWidth - padding} y2={chartHeight - padding} stroke="#334155" strokeWidth="1" />
-                  <line x1={padding} y1={padding} x2={chartWidth - padding} y2={padding} stroke="#1e293b" strokeDasharray="3,3" strokeWidth="1" />
-                  
-                  {/* Chart Line Path */}
-                  {(() => {
-                    const points = progress.weeklyProgress.map((p, i) => {
-                      const x = padding + (i * (chartWidth - 2 * padding)) / (progress.weeklyProgress.length - 1);
-                      // scale score (0-100) to fit height
-                      const y = chartHeight - padding - (p.score / 100) * (chartHeight - 2 * padding);
-                      return { x, y };
-                    });
-
-                    const dPath = points.reduce((acc, p, i) => {
-                      return acc + `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`;
-                    }, '');
-
-                    return (
-                      <>
-                        {/* Area fill */}
-                        <path
-                          d={`${dPath} L ${points[points.length - 1].x} ${chartHeight - padding} L ${points[0].x} ${chartHeight - padding} Z`}
-                          fill="url(#chartGradient)"
-                          opacity="0.15"
-                        />
-                        {/* Main line */}
-                        <path d={dPath} fill="none" stroke="#6366f1" strokeWidth="3" strokeLinecap="round" />
-                        
-                        {/* Data dots & Labels */}
-                        {points.map((p, i) => (
-                          <g key={i}>
-                            <circle cx={p.x} cy={p.y} r="5" fill="#818cf8" stroke="#4f46e5" strokeWidth="2" />
-                            <text x={p.x} y={p.y - 10} fill="#a5b4fc" fontSize="10" fontWeight="bold" textAnchor="middle">
-                              {progress.weeklyProgress[i].score}%
-                            </text>
-                            <text x={p.x} y={chartHeight - 10} fill="#64748b" fontSize="9" fontWeight="medium" textAnchor="middle">
-                              {progress.weeklyProgress[i].week}
-                            </text>
-                          </g>
-                        ))}
-                      </>
-                    );
-                  })()}
-                  
-                  {/* Gradients */}
-                  <defs>
-                    <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#6366f1" />
-                      <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-              )}
+              </div>
             </div>
-            <p className="text-[10px] text-slate-500 text-center">Chart displays average mock test percentages aggregated weekly</p>
           </div>
 
           {/* Weak Areas Panel */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl backdrop-blur-sm flex flex-col justify-between space-y-4">
+          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between space-y-4">
             <div>
-              <h2 className="font-bold text-lg text-slate-200 flex items-center gap-2 mb-1">
-                <span>⚠️</span> Active Gaps & Weak Areas
-              </h2>
-              <p className="text-xs text-slate-500">Add topics you struggle with. These will automatically prioritize chapters and adjust study plans.</p>
+              <h2 className="font-bold text-lg text-slate-200 mb-1">Active Gaps & Weak Areas</h2>
+              <p className="text-xs text-slate-500">Add topics you struggle with, then use them as focus in the Study Planner.</p>
             </div>
 
-            {/* List */}
             <div className="flex-1 min-h-24 max-h-40 overflow-y-auto space-y-1.5 pr-1 py-1">
-              {progress.weakAreas.length === 0 ? (
+              {weakAreas.length === 0 ? (
                 <div className="text-xs text-slate-500 text-center py-6">
-                  No active concept gaps defined! Everything is green.
+                  No weak areas tracked yet.
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  {progress.weakAreas.map((area, index) => (
-                    <span 
-                      key={index} 
+                  {weakAreas.map((area, index) => (
+                    <span
+                      key={index}
                       className="bg-rose-500/10 border border-rose-500/20 text-rose-300 px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm"
                     >
                       <span>{area}</span>
-                      <button 
+                      <button
                         onClick={() => handleRemoveWeakArea(area)}
                         className="text-rose-500 hover:text-rose-300 transition-colors font-bold select-none cursor-pointer"
-                        title="Remove gap"
+                        title={`Remove ${area}`}
+                        aria-label={`Remove ${area}`}
                       >
                         ×
                       </button>
@@ -287,19 +228,19 @@ export default function Dashboard() {
               )}
             </div>
 
-            {/* Add box */}
             <form onSubmit={handleAddWeakArea} className="flex gap-2">
               <input
                 type="text"
                 placeholder="e.g. Percentage Shortcuts, Modern History"
+                aria-label="New weak area"
                 value={newWeakArea}
                 onChange={(e) => setNewWeakArea(e.target.value)}
-                className="flex-1 bg-slate-950 border border-slate-850 rounded-xl px-3 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-colors"
+                className="flex-1 min-w-0 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-colors"
               />
               <button
                 type="submit"
                 disabled={!newWeakArea.trim()}
-                className="bg-indigo-650 hover:bg-indigo-600 disabled:bg-slate-800 text-white font-semibold text-xs px-4 py-2 rounded-xl transition-all cursor-pointer"
+                className="bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-xs px-4 py-2 rounded-xl transition-all cursor-pointer"
               >
                 Add Gap
               </button>

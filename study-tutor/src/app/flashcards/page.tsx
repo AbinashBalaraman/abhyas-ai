@@ -120,7 +120,7 @@ export default function FlashcardsPage() {
   const masteredCountForSubject = flashcards.filter(c => masteredIds.includes(c.id)).length;
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-950 text-slate-100 p-6">
+    <div className="w-full bg-slate-950 text-slate-100 p-4 sm:p-6">
       {/* 3D card style overrides */}
       <style>{`
         .perspective-1000 {
@@ -144,6 +144,9 @@ export default function FlashcardsPage() {
             Concept Flashcards
           </h1>
           <p className="text-sm text-slate-400 mt-1">Review active-recall cards, formulas, and concepts to build exam speed</p>
+          {!isLoading && flashcards.length > 0 && (
+            <p className="text-xs text-slate-500 mt-1">Curated deck: {flashcards.length} cards{subject !== 'All' ? ` in ${subject}` : ' across subjects'}</p>
+          )}
         </div>
 
         {/* Subjects list */}
@@ -154,11 +157,11 @@ export default function FlashcardsPage() {
               onClick={() => setSubject(sub)}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                 (sub === 'All' && subject === 'All') || (subject === sub)
-                  ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-550/20'
-                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-850'
+                  ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-500/20'
+                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
               }`}
             >
-              {sub === 'All' ? 'All Subjects' : sub.split(' ')[0]}
+              {sub === 'All' ? 'All Subjects' : sub}
             </button>
           ))}
         </div>
@@ -241,8 +244,9 @@ export default function FlashcardsPage() {
             <div className="flex items-center justify-center gap-4 w-full max-w-md">
               <button
                 onClick={handlePrev}
-                className="bg-slate-900 hover:bg-slate-850 text-slate-300 border border-slate-800 w-11 h-11 rounded-xl flex items-center justify-center hover:text-white transition-all shadow-md cursor-pointer"
+                className="bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 w-11 h-11 rounded-xl flex items-center justify-center hover:text-white transition-all shadow-md cursor-pointer"
                 title="Previous Card"
+                aria-label="Previous card"
               >
                 ◀
               </button>
@@ -251,7 +255,7 @@ export default function FlashcardsPage() {
                 onClick={handleToggleMastered}
                 className={`flex-1 font-semibold text-xs py-3 rounded-xl border transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-lg ${
                   isMastered
-                    ? 'bg-indigo-650/10 border-indigo-500/25 text-indigo-400 hover:bg-slate-900/50'
+                    ? 'bg-indigo-600/10 border-indigo-500/25 text-indigo-300 hover:bg-slate-900/50'
                     : 'bg-indigo-600 hover:bg-indigo-500 border-indigo-500 text-white shadow-indigo-500/10'
                 }`}
               >
@@ -261,8 +265,9 @@ export default function FlashcardsPage() {
 
               <button
                 onClick={handleNext}
-                className="bg-slate-900 hover:bg-slate-850 text-slate-300 border border-slate-800 w-11 h-11 rounded-xl flex items-center justify-center hover:text-white transition-all shadow-md cursor-pointer"
+                className="bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 w-11 h-11 rounded-xl flex items-center justify-center hover:text-white transition-all shadow-md cursor-pointer"
                 title="Next Card"
+                aria-label="Next card"
               >
                 ▶
               </button>

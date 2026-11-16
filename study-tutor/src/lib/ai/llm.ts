@@ -9,14 +9,14 @@ export async function callLLM(
   model: string,
   systemPrompt: string,
   userMessage: string
-): Promise<string> {
+): Promise<{ text: string; model: string }> {
   const result = await callOpenRouter([{ role: 'user', content: userMessage }], {
     model,
     system: systemPrompt,
     temperature: 0.4,
     maxTokens: 3000,
   });
-  return result.text;
+  return { text: result.text, model: result.model };
 }
 
 export interface WebSearchSource {

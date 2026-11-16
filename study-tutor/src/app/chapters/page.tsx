@@ -6,7 +6,7 @@ export default async function ChapterBrowser() {
   const subjects = Array.from(new Set(allChapters.map(ch => ch.subject)));
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-6">
+    <div className="w-full bg-slate-950 text-slate-100 p-4 sm:p-6">
       <div className="max-w-6xl mx-auto">
         <div className="pb-4 border-b border-slate-800 mb-6">
           <h1 className="text-3xl font-extrabold bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
