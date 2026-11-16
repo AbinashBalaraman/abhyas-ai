@@ -29,6 +29,18 @@ function normalizeMarkdown(text: string): string {
   // 3. Normalize LaTeX display math \[ ... \] to $$ ... $$ and \( ... \) to $ ... $
   clean = clean.replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_m, g) => `$$\n${g}\n$$`);
   clean = clean.replace(/\\\(\s*([\s\S]*?)\s*\\\)/g, (_m, g) => `$${g}$`);
+  // Any \[ or \( left now is unmatched — drop the stray opener so it cannot
+  // start a math node that swallows the rest of the answer.
+  clean = clean.replace(/\\\[|\\\(/g, '');
+
+  // 3b. Balance $$ display delimiters: an odd count means one unclosed $$,
+  // which remark-math would treat as math spanning everything after it
+  // (rendered as a red KaTeX error wall). Drop the last stray $$ instead.
+  const ddCount = (clean.match(/\$\$/g) || []).length;
+  if (ddCount % 2 === 1) {
+    const last = clean.lastIndexOf('$$');
+    clean = clean.slice(0, last) + clean.slice(last + 2);
+  }
 
   // 4. Ensure headings have a preceding blank line
   clean = clean.replace(/([^\n])\n(#{1,6}\s+[^\n]+)/g, '$1\n\n$2');
@@ -43,7 +55,9 @@ export default function MarkdownRenderer({ content, className = '' }: MarkdownRe
     <div className={`prose-container ${className}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeKatex]}
+        // errorColor: invalid LaTeX renders in the normal text colour instead
+        // of KaTeX's red error wall (still shows the raw expression).
+        rehypePlugins={[[rehypeKatex, { errorColor: '#cbd5e1' }]]}
         components={{
           // Tables
           table: ({ children }) => (
