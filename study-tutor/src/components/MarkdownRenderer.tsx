@@ -219,12 +219,12 @@ export default function MarkdownRenderer({ content, className = '' }: MarkdownRe
 
           // Code: react-markdown wraps block code in <pre>; style <pre> here and
           // keep <code> as a plain inline element to avoid <div> inside <pre>.
-          pre: ({ children }: any) => (
+          pre: ({ children }) => (
             <pre className="my-3 rounded-xl overflow-x-auto border border-slate-800 bg-slate-950 p-4 text-xs font-mono text-slate-200">
               {children}
             </pre>
           ),
-          code: ({ className, children, ...props }: any) => {
+          code: ({ className, children, ...props }) => {
             const isBlock = typeof className === 'string' && className.includes('language-');
             if (isBlock) {
               return (

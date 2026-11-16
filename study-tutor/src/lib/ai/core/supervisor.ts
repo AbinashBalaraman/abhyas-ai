@@ -196,8 +196,9 @@ export class MasterSupervisorOrchestrator {
 
     if (workerResults.length > 0) {
       const examResult = workerResults.find(r => r.workerId === 'exam_intel');
-      if (examResult && examResult.data?.examTitle) {
-        activeExamContext = `\nCRITICAL CONTEXT: The user is asking about "${examResult.data.examTitle}". Answer specifically for this exam using the verified figures provided below. DO NOT ask which exam they are referring to.\n`;
+      const examTitle = examResult?.data?.examTitle;
+      if (typeof examTitle === 'string' && examTitle) {
+        activeExamContext = `\nCRITICAL CONTEXT: The user is asking about "${examTitle}". Answer specifically for this exam using the verified figures provided below. DO NOT ask which exam they are referring to.\n`;
       }
 
       verifiedDataBlock = `\n=== RETRIEVED STUDY DATA (textbook excerpts + model exam notes) ===\n${workerResults.map(r => `[Tool: ${r.workerId}]\n${JSON.stringify(r.data, null, 2)}`).join('\n\n')}\n`;

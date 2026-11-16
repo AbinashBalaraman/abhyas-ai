@@ -14,7 +14,7 @@ export class SessionMemoryManager {
   private sessionTurns = new Map<string, MemoryTurn[]>();
 
   private memoryCache = new Map<string, {
-    preferences: Record<string, any>;
+    preferences: Record<string, unknown>;
     lastCheckpoint?: OrchestratorState;
     updatedAt: number;
   }>();
@@ -76,7 +76,7 @@ export class SessionMemoryManager {
           updatedAt: Date.now()
         }
       };
-    } catch (error) {
+    } catch {
       return {
         sessionId,
         history: [],
@@ -103,20 +103,20 @@ export class SessionMemoryManager {
     // 2. Async persistent database write
     try {
       await saveChatMessage(normRole === 'assistant' ? 'ai' : 'user', content, sources, sessionId);
-    } catch (e: any) {
+    } catch {
       // Database optional
     }
   }
 
   // 3. Long-Term Preferences & Learned Entities Store
-  setPreference(sessionId: string, key: string, value: any): void {
+  setPreference(sessionId: string, key: string, value: unknown): void {
     const existing = this.memoryCache.get(sessionId) || { preferences: {}, updatedAt: Date.now() };
     existing.preferences[key] = value;
     existing.updatedAt = Date.now();
     this.memoryCache.set(sessionId, existing);
   }
 
-  getPreference<T = any>(sessionId: string, key: string, defaultValue?: T): T | undefined {
+  getPreference<T = unknown>(sessionId: string, key: string, defaultValue?: T): T | undefined {
     const existing = this.memoryCache.get(sessionId);
     return (existing?.preferences[key] as T) ?? defaultValue;
   }

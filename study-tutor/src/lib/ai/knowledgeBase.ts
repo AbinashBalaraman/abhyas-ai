@@ -114,7 +114,7 @@ export async function searchKnowledgeBase(query: string, topK: number = 3): Prom
         if (fs.existsSync(fullPath)) {
           content = fs.readFileSync(fullPath, 'utf-8');
         }
-      } catch (e) {}
+      } catch {}
 
       results.push({
         title: item.chapter.title,

@@ -1,4 +1,4 @@
-import { search, OrganicResult } from 'google-sr';
+import { search } from 'google-sr';
 
 (async () => {
   try {

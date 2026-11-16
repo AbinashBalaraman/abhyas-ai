@@ -13,7 +13,7 @@ export default function ModelPicker({ id = 'model-picker' }: { id?: string }) {
   const [model, setModel] = useState('openrouter/free');
 
   useEffect(() => {
-    setModel(getStoredModel());
+    queueMicrotask(() => setModel(getStoredModel()));
     const onChange = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
       if (detail) setModel(detail);

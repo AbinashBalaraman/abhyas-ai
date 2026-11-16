@@ -39,7 +39,9 @@ export default function ChapterViewer({ chapters, subjects }: ChapterViewerProps
   const [readIds, setReadIds] = useState<string[]>([]);
 
   useEffect(() => {
-    setReadIds(loadReadIds());
+    // localStorage is an external store: defer hydration by a microtask so
+    // the effect body does not trigger a synchronous cascading render.
+    queueMicrotask(() => setReadIds(loadReadIds()));
   }, []);
 
   // Close modal on Escape

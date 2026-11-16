@@ -152,9 +152,9 @@ export async function GET(request: Request) {
     }
     
     return NextResponse.json({ flashcards: filtered });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: "Failed to load flashcards: " + error.message },
+      { error: "Failed to load flashcards: " + (error instanceof Error ? error.message : String(error)) },
       { status: 500 }
     );
   }

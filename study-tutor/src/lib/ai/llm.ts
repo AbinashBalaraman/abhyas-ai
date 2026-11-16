@@ -65,8 +65,8 @@ export async function webSearch(query: string): Promise<WebSearchResult> {
         return { text: textParts.join('\n\n'), sources };
       }
     }
-  } catch (e: any) {
-    console.error('DuckDuckGo keyless search error:', e.message);
+  } catch (e) {
+    console.error('DuckDuckGo keyless search error:', e instanceof Error ? e.message : e);
   }
 
   return { text: '', sources: [] };

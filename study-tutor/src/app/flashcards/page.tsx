@@ -33,7 +33,10 @@ export default function FlashcardsPage() {
     const saved = localStorage.getItem('mastered_flashcards');
     if (saved) {
       try {
-        setMasteredIds(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        // Defer the external-store read so the effect body stays free of
+        // synchronous state updates (cascading-render lint / React guidance).
+        queueMicrotask(() => setMasteredIds(parsed));
       } catch (e) {
         console.error(e);
       }

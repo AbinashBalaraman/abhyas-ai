@@ -22,9 +22,9 @@ export async function GET() {
       weakAreas,
       storage: isDatabaseConfigured() ? 'database' : 'in-memory',
     });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: "Failed to fetch user progress: " + error.message },
+      { error: "Failed to fetch user progress: " + (error instanceof Error ? error.message : String(error)) },
       { status: 500 }
     );
   }
@@ -40,9 +40,9 @@ export async function POST(request: Request) {
     await saveUserProgress(key, typeof value === 'string' ? value : JSON.stringify(value));
 
     return NextResponse.json({ success: true, storage: isDatabaseConfigured() ? 'database' : 'in-memory' });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: "Failed to save progress: " + error.message },
+      { error: "Failed to save progress: " + (error instanceof Error ? error.message : String(error)) },
       { status: 500 }
     );
   }

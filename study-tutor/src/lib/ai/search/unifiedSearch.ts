@@ -29,8 +29,6 @@ export class UnifiedSearchAdapter {
     text: string;
     results: NormalizedSearchResult[];
   }> {
-    const maxResults = options.maxResults || 5;
-
     // 1. Google Gemini Native Grounding
     const geminiKey = process.env.GEMINI_API_KEY || '';
     if (geminiKey) {
@@ -39,8 +37,8 @@ export class UnifiedSearchAdapter {
         if (geminiRes && geminiRes.results.length > 0) {
           return geminiRes;
         }
-      } catch (e: any) {
-        console.warn('[UnifiedSearch] Gemini grounding failed, falling back...', e.message);
+      } catch (e) {
+        console.warn('[UnifiedSearch] Gemini grounding failed, falling back...', e instanceof Error ? e.message : e);
       }
     }
 
@@ -52,8 +50,8 @@ export class UnifiedSearchAdapter {
         if (braveRes && braveRes.results.length > 0) {
           return braveRes;
         }
-      } catch (e: any) {
-        console.warn('[UnifiedSearch] Brave search failed, falling back...', e.message);
+      } catch (e) {
+        console.warn('[UnifiedSearch] Brave search failed, falling back...', e instanceof Error ? e.message : e);
       }
     }
 
@@ -88,18 +86,21 @@ export class UnifiedSearchAdapter {
     if (!response.ok) return null;
     const data = await response.json();
     const parts = data.candidates?.[0]?.content?.parts || [];
-    const text = parts.map((p: any) => p.text || '').join('').trim();
+    const text = parts.map((p: { text?: string }) => p.text || '').join('').trim();
     const chunks = data.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
 
     const results: NormalizedSearchResult[] = chunks
-      .filter((c: any) => c.web?.uri)
+      .filter((c: { web?: { uri?: string; title?: string } }) => c.web?.uri)
       .slice(0, options.maxResults || 5)
-      .map((c: any) => ({
-        title: c.web.title || c.web.uri,
-        url: c.web.uri,
-        snippet: c.web.title || '',
-        provider: 'Google:GeminiGrounding'
-      }));
+      .map((c: { web?: { uri?: string; title?: string } }) => {
+        const web = c.web;
+        return {
+          title: web?.title || web?.uri || '',
+          url: web?.uri || '',
+          snippet: web?.title || '',
+          provider: 'Google:GeminiGrounding'
+        };
+      });
 
     if (text) {
       return { provider: 'Google:GeminiGrounding', text, results };
@@ -130,7 +131,9 @@ export class UnifiedSearchAdapter {
     const data = await response.json();
     const webResults = data.web?.results || [];
 
-    const results: NormalizedSearchResult[] = webResults.map((r: any) => ({
+    const results: NormalizedSearchResult[] = webResults.map((r: {
+      title?: string; url?: string; description?: string; page_age?: string
+    }) => ({
       title: r.title,
       url: r.url,
       snippet: r.description || '',

@@ -22,6 +22,18 @@ export interface OpenRouterMessage {
   content: string;
 }
 
+interface OpenRouterChoice {
+  message?: { content?: string | null; reasoning?: string | null };
+  finish_reason?: string;
+}
+
+interface OpenRouterResponse {
+  model?: string;
+  choices?: OpenRouterChoice[];
+  error?: { message?: string };
+  message?: string;
+}
+
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const DEFAULT_MODEL = 'openrouter/free';
 const DEFAULT_MAX_TOKENS = 2500;
@@ -49,7 +61,7 @@ export function resolveOpenRouterModel(requested?: string | null): string {
   return configured;
 }
 
-function extractText(choice: any): string {
+function extractText(choice: OpenRouterChoice | undefined): string {
   const msg = choice?.message ?? {};
   const content = typeof msg.content === 'string' ? msg.content.trim() : '';
   if (content) return stripThinkingPreamble(content);
@@ -96,17 +108,18 @@ async function callOnce(
         max_tokens: maxTokens,
       }),
     });
-  } catch (err: any) {
-    if (err?.name === 'TimeoutError') {
+  } catch (err) {
+    const e = err as { name?: string; message?: string } | null;
+    if (e?.name === 'TimeoutError') {
       throw new AIProviderError(`AI request timed out after ${timeoutMs}ms. Please try again.`);
     }
-    throw new AIProviderError(`AI request failed: ${err?.message || 'network error'}`);
+    throw new AIProviderError(`AI request failed: ${e?.message || 'network error'}`);
   }
 
   const rawText = await response.text().catch(() => '');
-  let data: any = null;
+  let data: OpenRouterResponse | null = null;
   try {
-    data = rawText ? JSON.parse(rawText) : null;
+    data = rawText ? (JSON.parse(rawText) as OpenRouterResponse) : null;
   } catch {
     data = null;
   }

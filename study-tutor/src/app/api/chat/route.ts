@@ -9,9 +9,9 @@ export async function GET(request: Request) {
     const sessionId = searchParams.get('sessionId') || request.headers.get('x-session-id') || 'default';
     const history = await getChatHistory(sessionId);
     return NextResponse.json({ history, aiConfigured: isAIConfigured() });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { history: [], aiConfigured: isAIConfigured(), error: "Failed to fetch chat history: " + error.message },
+      { history: [], aiConfigured: isAIConfigured(), error: "Failed to fetch chat history: " + (error instanceof Error ? error.message : String(error)) },
       { status: 200 }
     );
   }
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     const { response, sources, model: modelUsed } = await getAnswer(question, model, combinedHistory, sessionId);
 
     return NextResponse.json({ response, sources, model: modelUsed, rag_used: !!sources?.length });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error in chat API route:', error);
     if (error instanceof AIProviderError) {
       return NextResponse.json(
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       );
     }
     return NextResponse.json(
-      { error: "Failed to process your question: " + error.message },
+      { error: "Failed to process your question: " + (error instanceof Error ? error.message : String(error)) },
       { status: 500 }
     );
   }

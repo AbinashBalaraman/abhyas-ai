@@ -36,10 +36,10 @@ export default function StudyPlanGenerator() {
       } else {
         throw new Error(data.error || 'Server error');
       }
-    } catch (error: any) {
+    } catch (error) {
       // Provider messages already end with "Please try again." — trim the
       // trailing punctuation so the banner never reads ".. Please try again."
-      const msg = String(error.message || 'Unknown error').replace(/[.\s]+$/, '');
+      const msg = String(error instanceof Error ? error.message : error || 'Unknown error').replace(/[.\s]+$/, '');
       setPlanError(`Failed to generate study plan: ${msg}. Please try again.`);
     } finally {
       setIsLoading(false);

@@ -34,7 +34,7 @@ export class ExamIntelWorker implements DomainAgentPlugin {
         }
       );
       extractedData = result.text;
-    } catch (e: any) {
+    } catch (e) {
       // No data: report failure so the supervisor skips this worker.
       // The final gateway call will surface a clear error if the provider is down.
       return {
@@ -42,7 +42,7 @@ export class ExamIntelWorker implements DomainAgentPlugin {
         workerId: this.key,
         data: {},
         sources: [],
-        error: e?.message || 'Exam intel lookup failed',
+        error: e instanceof Error ? e.message : 'Exam intel lookup failed',
       };
     }
 

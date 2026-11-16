@@ -9,6 +9,7 @@
 import { Pool } from 'pg';
 import fs from 'fs';
 import path from 'path';
+import type { Source } from '../ai/core/types';
 
 let _pool: Pool | null | undefined; // undefined = not initialised yet
 
@@ -33,7 +34,7 @@ function getPool(): Pool | null {
 }
 
 // --- In-memory fallback stores (used when no DATABASE_URL / DB unreachable) ---
-const memoryChat = new Map<string, Array<{ sender: string; text: string; sources: any[]; timestamp: string }>>();
+const memoryChat = new Map<string, Array<{ sender: string; text: string; sources: Source[]; timestamp: string }>>();
 const memoryProgress = new Map<string, string>();
 
 export interface Chapter {
@@ -105,7 +106,7 @@ export async function getChapters(): Promise<Chapter[]> {
           if (firstLine.startsWith('#')) {
             title = firstLine.replace('#', '').trim();
           }
-        } catch (e) {
+        } catch {
           // ignore read error
         }
 
@@ -160,7 +161,7 @@ export async function getChatHistory(sessionId: string = 'default') {
       } finally {
         client.release();
       }
-    } catch (error) {
+    } catch {
       console.warn('[db] getChatHistory falling back to in-memory store');
     }
   }
@@ -173,7 +174,7 @@ export async function getChatHistory(sessionId: string = 'default') {
   }));
 }
 
-export async function saveChatMessage(sender: 'user' | 'ai', text: string, sources: any[] = [], sessionId: string = 'default') {
+export async function saveChatMessage(sender: 'user' | 'ai', text: string, sources: Source[] = [], sessionId: string = 'default') {
   const pool = getPool();
   if (pool) {
     try {
@@ -184,7 +185,7 @@ export async function saveChatMessage(sender: 'user' | 'ai', text: string, sourc
           [sender, text, JSON.stringify(sources), sessionId]
         );
         return;
-      } catch (innerErr) {
+      } catch {
         // Fallback if session_id column hasn't been added yet
         try {
           await client.query(
@@ -192,13 +193,13 @@ export async function saveChatMessage(sender: 'user' | 'ai', text: string, sourc
             [sender, text, JSON.stringify(sources)]
           );
           return;
-        } catch (e) {
+        } catch {
           console.warn('[db] saveChatMessage falling back to in-memory store');
         }
       } finally {
         client.release();
       }
-    } catch (error) {
+    } catch {
       console.warn('[db] saveChatMessage falling back to in-memory store');
     }
   }
@@ -224,7 +225,7 @@ export async function getUserProgress(key: string, defaultValue: string = ''): P
       } finally {
         client.release();
       }
-    } catch (error) {
+    } catch {
       console.warn(`[db] getUserProgress(${key}) falling back to in-memory store`);
     }
   }
@@ -245,7 +246,7 @@ export async function saveUserProgress(key: string, value: string) {
           [key, value]
         );
         return;
-      } catch (innerError) {
+      } catch {
         const res = await client.query('SELECT 1 FROM user_progress WHERE key = $1', [key]);
         if (res.rows.length > 0) {
           await client.query('UPDATE user_progress SET value = $2 WHERE key = $1', [key, value]);
@@ -256,7 +257,7 @@ export async function saveUserProgress(key: string, value: string) {
       } finally {
         client.release();
       }
-    } catch (error) {
+    } catch {
       console.warn(`[db] saveUserProgress(${key}) falling back to in-memory store`);
     }
   }

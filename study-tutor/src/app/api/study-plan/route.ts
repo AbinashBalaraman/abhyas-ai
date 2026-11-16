@@ -38,7 +38,7 @@ Format the plan in beautiful, clean markdown with clear headings, bold text, bul
     const { text: plan, model: modelUsed } = await callLLM(model, systemPrompt, userMessage);
 
     return NextResponse.json({ plan, model: modelUsed });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error in study plan API route:', error);
     if (error instanceof AIProviderError) {
       return NextResponse.json(
@@ -47,7 +47,7 @@ Format the plan in beautiful, clean markdown with clear headings, bold text, bul
       );
     }
     return NextResponse.json(
-      { error: "Failed to generate study plan: " + error.message },
+      { error: "Failed to generate study plan: " + (error instanceof Error ? error.message : String(error)) },
       { status: 500 }
     );
   }

@@ -17,11 +17,11 @@ export interface NormalizedSearchResult {
 export interface AgentContext {
   sessionId: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
-  userProfile?: Record<string, any>;
-  metadata?: Record<string, any>;
+  userProfile?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
 }
 
-export interface WorkerResult<T = any> {
+export interface WorkerResult<T = Record<string, unknown>> {
   success: boolean;
   workerId: string;
   data: T;
@@ -29,7 +29,7 @@ export interface WorkerResult<T = any> {
   error?: string;
 }
 
-export interface AgentExecutionParams<TInput = Record<string, any>> {
+export interface AgentExecutionParams<TInput = Record<string, unknown>> {
   sessionId: string;
   instruction: string;
   inputData: TInput;
@@ -37,7 +37,7 @@ export interface AgentExecutionParams<TInput = Record<string, any>> {
   signal?: AbortSignal;
 }
 
-export interface DomainAgentPlugin<TInput = any, TOutput = any> {
+export interface DomainAgentPlugin<TInput = Record<string, unknown>, TOutput = Record<string, unknown>> {
   readonly key: string;
   readonly name: string;
   readonly description: string;
@@ -66,7 +66,7 @@ export interface OrchestratorState {
   executionHistory: Array<{
     step: string;
     timestamp: number;
-    payload: any;
+    payload: unknown;
   }>;
   finalSynthesis?: string;
   sources: Source[];

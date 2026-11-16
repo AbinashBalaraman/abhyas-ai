@@ -39,7 +39,7 @@ export default function ChatPage() {
         sid = 'sess_' + Math.random().toString(36).substring(2, 11) + '_' + Date.now();
         localStorage.setItem('abhyas_session_id', sid);
       }
-    } catch (e) {
+    } catch {
       sid = 'sess_' + Date.now();
     }
     setSessionId(sid);
@@ -59,8 +59,9 @@ export default function ChatPage() {
             setMessages(data.history);
           }
         }
-      } catch (error: any) {
-        if (error?.name === 'AbortError' || error?.code === 20) return;
+      } catch (error) {
+        const e = error as { name?: string; code?: number } | null;
+        if (e?.name === 'AbortError' || e?.code === 20) return;
         console.error('Failed to load chat history:', error);
       }
     };
@@ -101,10 +102,10 @@ export default function ChatPage() {
       } else {
         throw new Error(data.error || `Server error (HTTP ${response.status})`);
       }
-    } catch (error: any) {
+    } catch (error) {
       setMessages(prev => [...prev, {
         role: 'ai',
-        content: `Sorry — ${error.message}. Please try again in a moment.`,
+        content: `Sorry — ${error instanceof Error ? error.message : String(error)}. Please try again in a moment.`,
         isError: true,
       }]);
     } finally {
@@ -117,7 +118,7 @@ export default function ChatPage() {
       const newSid = 'sess_' + Math.random().toString(36).substring(2, 11) + '_' + Date.now();
       localStorage.setItem('abhyas_session_id', newSid);
       setSessionId(newSid);
-    } catch (e) {}
+    } catch {}
     setMessages([]);
   };
 

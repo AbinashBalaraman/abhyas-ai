@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   ChatIcon, BookIcon, CalendarIcon, LayersIcon, ChartIcon,
@@ -17,28 +18,26 @@ const NAV_ITEMS = [
   { href: '/dashboard', icon: ChartIcon, label: 'Dashboard' },
 ];
 
-const READ_CHAPTERS_KEY = 'abhyas_read_chapters';
-
 export default function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
 
   // Close mobile drawer on navigation
   useEffect(() => {
-    setMobileOpen(false);
+    queueMicrotask(() => setMobileOpen(false));
   }, [pathname]);
 
   const navContent = (
     <>
       <div>
-        <a href="/" className="flex items-center gap-2 mb-8 px-2">
+        <Link href="/" className="flex items-center gap-2 mb-8 px-2">
           <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
             <GraduationCapIcon className="w-5 h-5" />
           </div>
           <span className="text-lg font-bold bg-gradient-to-r from-white via-slate-100 to-indigo-300 bg-clip-text text-transparent">
             Abhyas AI Tutor
           </span>
-        </a>
+        </Link>
 
         <nav className="space-y-1" aria-label="Primary">
           {NAV_ITEMS.map((item) => {
@@ -83,12 +82,12 @@ export default function Sidebar() {
     <>
       {/* Mobile top bar */}
       <div className="md:hidden flex items-center justify-between px-4 py-3 bg-slate-900/90 border-b border-slate-800/80 shrink-0">
-        <a href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
             <GraduationCapIcon className="w-4 h-4" />
           </div>
           <span className="font-bold text-slate-100">Abhyas AI Tutor</span>
-        </a>
+        </Link>
         <button
           onClick={() => setMobileOpen(true)}
           aria-label="Open menu"
