@@ -190,5 +190,19 @@ check('real chapter heading is not split by the digit-unglue rule',
   (o) => /(^|\n)## 1\. Foundation Theory\n/.test(o) && !o.includes('##\n1. Foundation Theory') &&
     o.includes('\n### 1.1 What is this?\n'));
 
+// --- C1: truncated sources footer + dangling delimiters --------------------
+check('C1 trailing sources footer stripped, numbered citations kept',
+  fixture('trailing-sources'),
+  (o) => !/sources\s*:/i.test(o) && o.includes('released on 1 August 2026 [1]') &&
+    o.includes('until 21 August 2026 [2]') && !/[*[]\s*$/.test(o));
+
+check('C1 dangling unmatched [ at end removed, complete [1] kept',
+  'A fact [2].\n\nText ending in a stray [',
+  (o) => !o.trimEnd().endsWith('[') && o.includes('A fact [2].'));
+
+check('C1 dangling unmatched * at end removed, paired italics kept',
+  'Some *italic text* here *',
+  (o) => !o.trimEnd().endsWith('*') && o.includes('*italic text*'));
+
 console.log(failures === 0 ? 'NORMALIZE OK' : `NORMALIZE FAIL (${failures})`);
 process.exit(failures === 0 ? 0 : 1);

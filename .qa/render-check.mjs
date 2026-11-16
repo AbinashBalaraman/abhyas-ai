@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const BASE = process.env.BASE || 'http://localhost:3100';
 const QA = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(QA, 'shots');
-const FIXTURES = ['mispaired', 'unbalanced-dollar', 'bracket-stray', 'real-flint', 'real-compound', 'real-particle', 'keycap-emoji', 'live-simple-1', 'live-compound-2', 'heading-steps-longmath'];
+const FIXTURES = ['mispaired', 'unbalanced-dollar', 'bracket-stray', 'real-flint', 'real-compound', 'real-particle', 'keycap-emoji', 'live-simple-1', 'live-compound-2', 'heading-steps-longmath', 'trailing-sources'];
 const VIEWPORTS = [{ tag: 'd', width: 1440, height: 900 }, { tag: 'm', width: 390, height: 844 }];
 const FORBIDDEN = ['\\frac', '\\text{', '$$', '**', '## ', '\\[', '\\(', '\\times', '\\[', '\\]', '\u20E3', '\uFE0F'];
 
@@ -82,6 +82,11 @@ try {
         if (!d.hasKatex) problems.push(`.katex-display #${i} has no .katex child`);
         if (d.height <= 0) problems.push(`.katex-display #${i} has no height`);
       });
+      if (name === 'trailing-sources') {
+        if (/sources\s*:/i.test(dom.text)) problems.push('trailing Sources footer still visible');
+        if (/[*[]\s*$/.test(dom.text)) problems.push('dangling * or [ at end of answer');
+        if (!/\[1\]/.test(dom.text) || !/\[2\]/.test(dom.text)) problems.push('numbered citations lost');
+      }
       if (name === 'heading-steps-longmath') {
         if (!dom.headings.some((h) => /speed and velocity explained/i.test(h))) problems.push('plain heading did not render as a heading');
         if (!dom.headings.some((h) => /core difference/i.test(h))) problems.push('second plain heading did not render as a heading');

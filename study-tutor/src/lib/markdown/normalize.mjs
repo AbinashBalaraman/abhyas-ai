@@ -295,6 +295,34 @@ function wrapBareMath(text) {
   return out.join('\n');
 }
 
+/**
+ * Free models sometimes run out of tokens inside a trailing "Sources:" footer
+ * ("*Sources: Economic Times (published Mon,"). The chat UI already renders
+ * source chips, so such a footer is redundant and a truncated one looks broken.
+ * Drop a trailing sources/citation line, then any dangling unmatched * or [
+ * left at the very end by a cut-off generation.
+ */
+function stripTrailingSources(text) {
+  const keepNewline = /\n\s*$/.test(text);
+  let lines = text.split('\n');
+  const isSourceLine = (l) => /^\s*(?:[-*+]\s*)?(?:sources?|references?|citations?|cited\s+sources?)\s*:/i.test(l);
+  let end = lines.length - 1;
+  while (end >= 0 && !lines[end].trim()) end--;
+  if (end >= 0 && isSourceLine(lines[end])) lines = lines.slice(0, end);
+
+  let out = lines.join('\n').replace(/[ \t]+$/gm, '').replace(/\s+$/, '');
+  if (out.endsWith('*')) {
+    const singles = (out.match(/(?<!\*)\*(?!\*)/g) || []).length;
+    if (singles % 2 === 1) out = out.slice(0, -1).replace(/\s+$/, '');
+  }
+  if (out.endsWith('[')) {
+    const opens = (out.match(/\[/g) || []).length;
+    const closes = (out.match(/\]/g) || []).length;
+    if (opens > closes) out = out.slice(0, -1).replace(/\s+$/, '');
+  }
+  return keepNewline ? out + '\n' : out;
+}
+
 export function normalizeMarkdown(text) {
   if (!text) return '';
 
@@ -343,5 +371,6 @@ export function normalizeMarkdown(text) {
   // pictograph/variation selector; without it a heading shows a stray `‖`.
   clean = clean.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{20D0}-\u{20FF}]/gu, '');
 
-  return clean.replace(/\u0000CODE(\d+)\u0000/g, (_m, i) => code[Number(i)]);
+  const restored = clean.replace(/\u0000CODE(\d+)\u0000/g, (_m, i) => code[Number(i)]);
+  return stripTrailingSources(restored);
 }
