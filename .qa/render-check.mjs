@@ -1,0 +1,115 @@
+// Deterministic DOM + screenshot check of the real chat UI for every fixture.
+// The /api/chat POST is fulfilled by Playwright with the saved raw answer, so
+// the model's variability cannot make this test flaky. Run from study-tutor/.
+import { createRequire } from 'node:module';
+const require = createRequire('/data/workspace/abhyas-ai/study-tutor/package.json');
+const { chromium } = require('playwright');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BASE = process.env.BASE || 'http://localhost:3100';
+const QA = path.dirname(fileURLToPath(import.meta.url));
+const SHOTS = path.join(QA, 'shots');
+const FIXTURES = ['mispaired', 'unbalanced-dollar', 'bracket-stray', 'real-flint', 'real-compound', 'real-particle', 'keycap-emoji', 'live-simple-1', 'live-compound-2'];
+const VIEWPORTS = [{ tag: 'd', width: 1440, height: 900 }, { tag: 'm', width: 390, height: 844 }];
+const FORBIDDEN = ['\\frac', '\\text{', '$$', '**', '## ', '\\[', '\\(', '\\times', '\\[', '\\]', '\u20E3', '\uFE0F'];
+
+fs.mkdirSync(SHOTS, { recursive: true });
+let failures = 0;
+const browser = await chromium.launch({ headless: process.env.INSTABOX_HEADLESS !== '0' });
+try {
+  for (const name of FIXTURES) {
+    const raw = fs.readFileSync(path.join(QA, 'fixtures', name + '.md'), 'utf8');
+    for (const vp of VIEWPORTS) {
+      const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1 });
+      const consoleErrors = [];
+      page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+      page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
+
+      await page.route('**/api/chat', async (route) => {
+        if (route.request().method() === 'POST') {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ response: raw, sources: [], model: 'qa-mock', webSources: [], rag_used: false }),
+          });
+        } else await route.continue();
+      });
+
+      await page.goto(BASE + '/chat', { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.waitForSelector('input[aria-label="Your question"]', { timeout: 15000 });
+      // Give React a moment to hydrate; before it, fill() would not update state.
+      await page.waitForTimeout(700);
+      await page.locator('input[aria-label="Your question"]').fill(`Fixture ${name}`);
+      await page.waitForFunction(() => {
+        const b = document.querySelector('button[type="submit"]');
+        return !!b && !b.disabled;
+      }, null, { timeout: 15000 });
+      await page.locator('button[type="submit"]').click();
+      await page.waitForSelector('.prose-container .katex', { timeout: 15000 });
+      await page.locator('[aria-label="Loading"]').waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(250);
+
+      const dom = await page.evaluate(() => {
+        const prose = [...document.querySelectorAll('.prose-container')].pop();
+        const text = prose ? prose.innerText : '';
+        const displays = [...document.querySelectorAll('.katex-display')];
+        return {
+          text,
+          displays: displays.map((d) => ({
+            content: (d.textContent || '').trim(),
+            hasKatex: !!d.querySelector('.katex'),
+            height: d.getBoundingClientRect().height,
+          })),
+          inlineKatex: document.querySelectorAll('.prose-container .katex:not(.katex-display .katex)').length,
+          html: prose ? prose.innerHTML : '',
+        };
+      });
+
+      const problems = [];
+      for (const needle of FORBIDDEN) {
+        if (dom.text.includes(needle)) problems.push(`visible raw ${JSON.stringify(needle)}`);
+      }
+      if (!dom.displays.length) problems.push('no display math rendered');
+      dom.displays.forEach((d, i) => {
+        if (!d.content) problems.push(`empty .katex-display #${i}`);
+        if (!d.hasKatex) problems.push(`.katex-display #${i} has no .katex child`);
+        if (d.height <= 0) problems.push(`.katex-display #${i} has no height`);
+      });
+      if (consoleErrors.length) problems.push('console errors: ' + consoleErrors.slice(0, 2).join(' | '));
+
+      // Expand the internal chat scroller so the FULL answer is in the shot.
+      await page.evaluate(() => {
+        const prose = [...document.querySelectorAll('.prose-container')].pop();
+        // The app shell is h-dvh + overflow-hidden; walk EVERY ancestor so
+        // fullPage screenshots show the whole answer, not just the first fold.
+        let el = prose;
+        while (el && el !== document.documentElement) {
+          el.style.height = 'auto';
+          el.style.maxHeight = 'none';
+          el.style.overflow = 'visible';
+          el.style.flex = 'none';
+          el = el.parentElement;
+        }
+        document.documentElement.style.height = 'auto';
+        document.documentElement.style.overflow = 'visible';
+        document.body.style.height = 'auto';
+        document.body.style.overflow = 'visible';
+      });
+      await page.waitForTimeout(150);
+      const shot = path.join(SHOTS, `render-${name}-${vp.tag}.png`);
+      await page.screenshot({ path: shot, fullPage: true });
+
+      const ok = problems.length === 0;
+      if (!ok) failures++;
+      console.log(`${ok ? 'PASS' : 'FAIL'} | render-${name}-${vp.tag} | displays=${dom.displays.length} inline=${dom.inlineKatex} shot=${path.basename(shot)}`);
+      if (!ok) problems.forEach((p) => console.log('   - ' + p));
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
+console.log(failures === 0 ? 'RENDER OK' : `RENDER FAIL (${failures})`);
+process.exit(failures === 0 ? 0 : 1);

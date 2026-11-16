@@ -44,7 +44,7 @@ function canonicalDates(text) {
   const set = new Set();
   const num = (m) => MONTH_NUM[m.slice(0, 3).toLowerCase()];
   const add = (y, m, d) => set.add(`${y}-${String(m).padStart(2, '0')}${d ? '-' + String(d).padStart(2, '0') : ''}`);
-  let re = new RegExp(`\\b(${MON})\\.?\\s+(\\d{1,2})${RANGE}[, ]+\\s*(20\\d{2})\\b`, 'gi');
+  let re = new RegExp(`\\b(${MON})\\.?\\s+(\\d{1,2})${RANGE}[,\\s]+(20\\d{2})\\b`, 'gi');
   for (const m of text.matchAll(re)) { add(m[4], num(m[1]), m[2]); if (m[3]) add(m[4], num(m[1]), m[3]); }
   re = new RegExp(`\\b(\\d{1,2})${RANGE}\\s+(${MON})\\.?,?\\s+(20\\d{2})\\b`, 'gi');
   for (const m of text.matchAll(re)) { add(m[4], num(m[3]), m[1]); if (m[2]) add(m[4], num(m[3]), m[2]); }
@@ -121,7 +121,9 @@ async function ask(browser, vp, spec, skipIfDone) {
     (els) => els.map((a) => ({ text: a.textContent.trim(), href: a.href }))
   );
   const sources = Array.isArray(api?.webSources) ? api.webSources : [];
-  const sourceText = sources.map((s) => `${s.title} ${s.url} ${s.snippet || ''} ${s.content || ''}`).join('\n');
+  // publishedDate is part of the source metadata shown to the model too, and
+  // free models often use narrow no-break spaces ("28 Sep 2026") in answers.
+  const sourceText = sources.map((s) => `${s.title} ${s.url} ${s.publishedDate || ''} ${s.snippet || ''} ${s.content || ''}`).join('\n');
   const dates = answer.match(DATE_RE) || [];
   const knownDates = new Set([...canonicalDates(sourceText), ...TODAY_DATES]);
   const invented = dates.filter((d) => {

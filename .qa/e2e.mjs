@@ -24,6 +24,7 @@ const SCRIPTS = [
   'study-plan-check.mjs',
   'websearch-check.mjs',
   'normalize-test.mjs',
+  'render-check.mjs', // deterministic DOM + screenshots for every math fixture
 ];
 
 const AI_FLAKE = /empty answer|ran out of output|AI provider error|AI request timed out|AI request failed|HTTP 5\d\d|502|503|504|ETIMEDOUT|ECONNRESET|TimeoutError/i;
