@@ -1,11 +1,13 @@
 import { AgentRegistry } from './registry';
 import { SessionMemoryManager } from './memory';
 import { MultiTierModelGateway, ChatMessage } from './gateway';
-import { AgentContext, Source, WorkerResult } from './types';
+import { AgentContext, Source, WebSource, WorkerResult } from './types';
 import { ExamIntelWorker } from '../workers/examIntelWorker';
 import { KnowledgeRAGWorker } from '../workers/knowledgeRAGWorker';
 import { QuizGeneratorWorker } from '../workers/quizGeneratorWorker';
 import { WebResearchWorker } from '../workers/webResearchWorker';
+import { UnifiedSearchAdapter } from '../search/unifiedSearch';
+import { shouldSearchWeb, WEB_SEARCH_SYSTEM_RULE } from '../search/needSearch';
 
 export class MasterSupervisorOrchestrator {
   private static instance: MasterSupervisorOrchestrator;
@@ -49,18 +51,38 @@ export class MasterSupervisorOrchestrator {
     sessionId: string = 'default',
     preferredModel: string = 'openrouter/free',
     clientProvidedHistory: Array<{ role: string; content: string }> = []
-  ): Promise<{ response: string; sources: Source[]; model: string }> {
+  ): Promise<{ response: string; sources: Source[]; model: string; webSources: WebSource[] }> {
     const cleanPrompt = userPrompt.trim();
 
     // 1. Load multi-turn conversation history (last 12 turns for continuous context)
     const context = await this.memory.getContext(sessionId, 12, clientProvidedHistory);
     const history = context.history || [];
 
-    // 2. Identify if factual tools should be queried
-    const { workerResults, sources } = await this.executeToolsIfNeeded(cleanPrompt, context);
+    // 2b. Current/official information -> real web search BEFORE answering.
+    // Stable concept questions skip this entirely (see needSearch.ts).
+    const decision = shouldSearchWeb(cleanPrompt);
+
+    // 2. Identify if factual tools should be queried. When the web is being
+    // searched, skip the exam-intel worker: its model-generated "notes" are
+    // undated projections and must not supply dates for current-info answers.
+    const { workerResults, sources } = await this.executeToolsIfNeeded(cleanPrompt, context, decision.shouldSearch);
+
+    let webSources: WebSource[] = [];
+    let webText = '';
+    if (decision.shouldSearch) {
+      try {
+        const searchRes = await UnifiedSearchAdapter.getInstance().search(cleanPrompt, { maxResults: 5 });
+        webText = searchRes.text;
+        webSources = searchRes.results
+          .filter(r => /^https?:\/\//.test(r.url))
+          .map(r => ({ title: r.title, url: r.url, snippet: r.snippet, provider: r.provider, content: r.content }));
+      } catch (error) {
+        console.warn('[supervisor] web search failed:', error instanceof Error ? error.message : error);
+      }
+    }
 
     // 3. Build Natural Conversational Messages
-    const systemPrompt = this.buildMasterSystemPrompt(workerResults);
+    const systemPrompt = this.buildMasterSystemPrompt(workerResults, webSources, webText);
     
     // Check if the user is asking to solve a preceding problem in this session
     const isSolvingPrecedingProblem = /\b(this problem|solve this|the above|this question|the answer|solve it|show solution|shortcut formula)\b/i.test(cleanPrompt);
@@ -91,7 +113,8 @@ export class MasterSupervisorOrchestrator {
     return {
       response: finalResponse,
       sources,
-      model: modelResult.provider
+      model: modelResult.provider,
+      webSources
     };
   }
 
@@ -100,7 +123,8 @@ export class MasterSupervisorOrchestrator {
    */
   private async executeToolsIfNeeded(
     query: string,
-    context: AgentContext
+    context: AgentContext,
+    webSearchUsed = false
   ): Promise<{ workerResults: WorkerResult[]; sources: Source[] }> {
     const workerPromises: Promise<WorkerResult>[] = [];
     const aggregatedSources: Source[] = [];
@@ -120,7 +144,7 @@ export class MasterSupervisorOrchestrator {
     const lastUserText = [...(context.history || [])].reverse().find(h => h.role === 'user')?.content || '';
     const isExamQuery = examRe.test(query) || (examDetailRe.test(query) && examNameRe.test(lastUserText));
     
-    if (isExamQuery && !isSolvingPrecedingProblem) {
+    if (isExamQuery && !isSolvingPrecedingProblem && !webSearchUsed) {
       const examWorker = this.registry.getAgent('exam_intel');
       if (examWorker) {
         workerPromises.push(examWorker.execute({
@@ -190,7 +214,11 @@ export class MasterSupervisorOrchestrator {
   /**
    * System Prompt instructing the Master Agent to be a natural, human-like mentor
    */
-  private buildMasterSystemPrompt(workerResults: WorkerResult[]): string {
+  private buildMasterSystemPrompt(
+    workerResults: WorkerResult[],
+    webSources: WebSource[] = [],
+    webText = ''
+  ): string {
     let verifiedDataBlock = '';
     let activeExamContext = '';
 
@@ -203,6 +231,10 @@ export class MasterSupervisorOrchestrator {
 
       verifiedDataBlock = `\n=== RETRIEVED STUDY DATA (textbook excerpts + model exam notes) ===\n${workerResults.map(r => `[Tool: ${r.workerId}]\n${JSON.stringify(r.data, null, 2)}`).join('\n\n')}\n`;
     }
+
+    const webBlock = webSources.length
+      ? `\n=== LIVE WEB SEARCH RESULTS (use ONLY these for current information) ===\n${webText || webSources.map(s => `• ${s.title}\nURL: ${s.url}\nSnippet: ${s.snippet}`).join('\n\n')}\nIMPORTANT: these results are the ONLY permitted source of dates/notifications. Do not supply dates from memory, textbook notes, estimated patterns or projections; if none are present in the results, say so and link the official site.\n`
+      : '';
 
     const today = new Date().toISOString().slice(0, 10);
     return `You are Abhyas AI, an intelligent, empathetic, and highly knowledgeable personal study and competitive exam tutor.
@@ -223,6 +255,7 @@ CURRENT REAL-WORLD DATE: ${today}${activeExamContext}
 6. Use LaTeX for math: \\(...\\) for inline and \\[...\\] for display formulas.
 7. Incorporate verified tool data below whenever provided.
 8. NEVER CROSS-PROMOTE OR PIVOT TO UNRELATED EXAMS:
-   - Stay 100% laser-focused on the exact post and exam the student mentioned. If a student asks about RRB Section Controller, do NOT suggest pivoting to RRB ALP or other unrelated exams. Answer ONLY and directly for what the student asked.${verifiedDataBlock}`;
+   - Stay 100% laser-focused on the exact post and exam the student mentioned. If a student asks about RRB Section Controller, do NOT suggest pivoting to RRB ALP or other unrelated exams. Answer ONLY and directly for what the student asked.
+${WEB_SEARCH_SYSTEM_RULE}${verifiedDataBlock}${webBlock}`;
   }
 }

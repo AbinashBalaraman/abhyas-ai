@@ -22,6 +22,7 @@ const SCRIPTS = [
   'progress-check.mjs',
   'pages-check.mjs',
   'study-plan-check.mjs',
+  'websearch-check.mjs',
   'normalize-test.mjs',
 ];
 

@@ -14,6 +14,15 @@ export interface NormalizedSearchResult {
   provider: string;
 }
 
+/** A web result passed back to the chat UI for display as a source link. */
+export interface WebSource {
+  title: string;
+  url: string;
+  snippet: string;
+  provider: string;
+  content?: string;
+}
+
 export interface AgentContext {
   sessionId: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;

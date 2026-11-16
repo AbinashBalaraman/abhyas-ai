@@ -5,10 +5,18 @@ import MarkdownRenderer from '@/components/MarkdownRenderer';
 import { getStoredModel } from '@/lib/ai/models';
 import { PlusIcon } from '@/components/icons';
 
+interface WebSourceLink {
+  title: string;
+  url: string;
+  snippet?: string;
+  provider?: string;
+}
+
 interface ChatMessage {
   role: 'user' | 'ai';
   content: string;
   sources?: Array<{title: string; subject: string; path: string}>;
+  webSources?: WebSourceLink[];
   model?: string;
   isError?: boolean;
 }
@@ -97,6 +105,7 @@ export default function ChatPage() {
           role: 'ai',
           content: data.response,
           sources: data.sources,
+          webSources: data.webSources || [],
           model: data.model,
         }]);
       } else {
@@ -218,6 +227,30 @@ export default function ChatPage() {
                     </span>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {msg.webSources && msg.webSources.length > 0 && (
+              <div className="mt-3 pt-2 border-t border-slate-800/30 text-xs">
+                <div className="font-semibold text-slate-400 mb-1 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true"></span>
+                  Searched the web
+                </div>
+                <ul className="flex flex-wrap gap-1.5 mt-1">
+                  {msg.webSources.map((s, i) => (
+                    <li key={i} className="max-w-full">
+                      <a
+                        href={s.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={s.snippet || s.provider || s.url}
+                        className="inline-block max-w-full truncate bg-slate-800/80 border border-slate-700/50 text-indigo-300 hover:text-indigo-200 hover:border-indigo-500/40 px-2 py-0.5 rounded text-[10px] font-medium"
+                      >
+                        {s.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>

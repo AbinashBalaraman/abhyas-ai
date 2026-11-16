@@ -1,5 +1,5 @@
 import { MasterSupervisorOrchestrator } from './core/supervisor';
-import { Source } from './core/types';
+import { Source, WebSource } from './core/types';
 
 export { MasterSupervisorOrchestrator } from './core/supervisor';
 export { AgentRegistry } from './core/registry';
@@ -18,6 +18,7 @@ export async function getAnswer(
   response: string;
   sources: Source[];
   model: string;
+  webSources: WebSource[];
 }> {
   const supervisor = MasterSupervisorOrchestrator.getInstance();
   return supervisor.process(question, sessionId, model, chatHistory);

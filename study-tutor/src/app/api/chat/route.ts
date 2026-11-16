@@ -35,9 +35,12 @@ export async function POST(request: Request) {
     // Pass request to the Master Supervisor Multi-Agent Orchestrator
     const dbHistory = await getChatHistory(sessionId);
     const combinedHistory = clientHistory.length > 0 ? clientHistory : dbHistory;
-    const { response, sources, model: modelUsed } = await getAnswer(question, model, combinedHistory, sessionId);
+    const { response, sources, model: modelUsed, webSources } = await getAnswer(question, model, combinedHistory, sessionId);
 
-    return NextResponse.json({ response, sources, model: modelUsed, rag_used: !!sources?.length });
+    return NextResponse.json({
+      response, sources, model: modelUsed, rag_used: !!sources?.length,
+      webSources: webSources || [],
+    });
   } catch (error) {
     console.error('Error in chat API route:', error);
     if (error instanceof AIProviderError) {

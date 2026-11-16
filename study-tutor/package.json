@@ -11,6 +11,7 @@
   "dependencies": {
     "@tavily/core": "^0.7.7",
     "@vercel/postgres": "^0.10.0",
+    "cheerio": "^1.1.0",
     "google-sr": "^6.0.0",
     "katex": "^0.18.1",
     "lightningcss": "^1.32.0",
