@@ -90,8 +90,11 @@ export default function MarkdownRenderer({ content, className = '' }: MarkdownRe
               {children}
             </h2>
           ),
+          // NOTE: headings must NOT be flex/grid — a flex container turns the
+          // text node and each inline .katex span into separate flex items,
+          // which shoves math into a narrow column and splits it mid-expression.
           h3: ({ children }) => (
-            <h3 className="text-base md:text-lg font-semibold text-slate-200 mt-3 mb-1.5 flex items-center gap-1.5">
+            <h3 className="text-base md:text-lg font-semibold text-slate-200 mt-3 mb-1.5">
               {children}
             </h3>
           ),

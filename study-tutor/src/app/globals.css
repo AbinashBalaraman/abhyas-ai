@@ -50,6 +50,33 @@ body {
   color: #e0e7ff !important;
 }
 
+/* Inline math must flow with surrounding text (headings, list items, paragraphs),
+   never as a flex/grid item in its own column. Keep each formula atomic so it
+   wraps as a whole unit instead of splitting mid-expression like "(x -" / "2)". */
+.prose-container .katex {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+.prose-container .katex .katex-html {
+  white-space: nowrap;
+}
+.prose-container h1,
+.prose-container h2,
+.prose-container h3,
+.prose-container h4,
+.prose-container li,
+.prose-container p {
+  overflow-wrap: break-word;
+}
+.prose-container h1,
+.prose-container h2,
+.prose-container h3,
+.prose-container h4 {
+  display: block;
+}
+
 /* Markdown table styling */
 .prose-container table {
   border-collapse: separate;
