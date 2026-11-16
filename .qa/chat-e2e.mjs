@@ -25,6 +25,7 @@ page.on('response', (r) => { if (r.status() >= 400) failedRequests.push(`HTTP ${
 
 await page.goto(BASE + '/chat', { waitUntil: 'domcontentloaded', timeout: 30000 });
 await page.waitForSelector('input[aria-label="Your question"]', { timeout: 15000 });
+await page.waitForTimeout(1000); // let the initial history GET finish before reload (avoids a harness-caused abort)
 // fresh session so history from another session doesn't pollute the test
 await page.evaluate(() => { try { localStorage.removeItem('abhyas_session_id'); } catch {} });
 await page.reload({ waitUntil: 'domcontentloaded' });
@@ -53,8 +54,15 @@ async function ask(tag, q) {
   await page.screenshot({ path: OUT + tag + '.png' });
   const inputBox = await page.locator('input[aria-label="Your question"]').boundingBox().catch(() => null);
   const selectsDesktop = await page.locator('select').evaluateAll((els) => els.map((s) => s.options[s.selectedIndex]?.text));
+  const widthCheck = await page.evaluate(() => {
+    const form = document.querySelector('form');
+    const bubbles = [...document.querySelectorAll('.prose-container')].map((el) => el.closest('div.rounded-2xl'));
+    const lastBubble = bubbles[bubbles.length - 1];
+    const fr = form?.getBoundingClientRect(); const br = lastBubble?.getBoundingClientRect();
+    return { form: fr && { left: fr.left, width: fr.width }, lastBubble: br && { left: br.left, width: br.width }, deltaWidth: fr && br ? Math.abs(fr.width - br.width) : null };
+  });
   const checks = {
-    tag, q, katexCount, loadingVisible, inputBox, selectsDesktop,
+    tag, q, katexCount, loadingVisible, inputBox, selectsDesktop, widthCheck,
     rawDelim: /\\\[|\\\(|\$\$/.test(bodyText) ? bodyText.match(/\\\[|\\\(|\$\$/g)?.slice(0, 5) : null,
     rawDelimInHtml: html.includes('\\[') || html.includes('\\('),
     tail: bodyText.replace(/\s+/g, ' ').slice(-800),
@@ -73,6 +81,7 @@ mp.on('pageerror', (e) => consoleErrors.push('[mobile] PAGEERROR: ' + String(e).
 mp.on('requestfailed', (r) => failedRequests.push('[mobile] ' + r.url().slice(0, 160) + ' :: ' + r.failure()?.errorText));
 await mp.goto(BASE + '/chat', { waitUntil: 'domcontentloaded', timeout: 30000 });
 await mp.waitForSelector('input[aria-label="Your question"]', { timeout: 15000 });
+await mp.waitForTimeout(1000); // let the initial history GET finish before reload (avoids a harness-caused abort)
 await mp.evaluate(() => { try { localStorage.removeItem('abhyas_session_id'); } catch {} });
 await mp.reload({ waitUntil: 'domcontentloaded' });
 await mp.waitForSelector('input[aria-label="Your question"]', { timeout: 15000 });
@@ -89,18 +98,15 @@ const mobileChecks = await mp.evaluate(() => {
   const h1 = document.querySelector('h1');
   const input = document.querySelector('input[aria-label="Your question"]');
   const selects = [...document.querySelectorAll('select')].map((s) => s.options[s.selectedIndex]?.text);
-  const h3 = document.querySelector('.prose-container h3');
-  const katexInH3 = h3?.querySelector('.katex');
-  const h3Box = h3?.getBoundingClientRect();
-  const kBox = katexInH3?.getBoundingClientRect();
+  const headingsWithMath = [...document.querySelectorAll('.prose-container h1,.prose-container h2,.prose-container h3,.prose-container h4')]
+    .map((h) => { const k = h.querySelector('.katex'); if (!k) return null; const hb = h.getBoundingClientRect(), kb = k.getBoundingClientRect(); return { text: h.textContent.replace(/\s+/g, ' ').slice(0, 120), headingWidth: hb.width, headingHeight: hb.height, katexWidth: kb.width, katexHeight: kb.height, inside: kb.left >= hb.left - 1 && kb.right <= hb.right + 1 }; })
+    .filter(Boolean);
+  const listItemsWithMath = [...document.querySelectorAll('.prose-container li')].filter((li) => li.querySelector('.katex')).length;
   return {
     h1Top: h1?.getBoundingClientRect().top, h1Height: h1?.getBoundingClientRect().height,
     inputTop: input?.getBoundingClientRect().top,
     visibleSelects: selects,
-    h3Text: h3?.textContent?.replace(/\s+/g, ' ').slice(0, 120),
-    h3Width: h3Box?.width, h3Height: h3Box?.height,
-    katexInH3: { left: kBox?.left, top: kBox?.top, width: kBox?.width, height: kBox?.height },
-    katexInsideH3Horizontally: kBox && h3Box ? (kBox.left >= h3Box.left - 1 && kBox.right <= h3Box.right + 1) : null,
+    headingsWithMath, listItemsWithMath,
   };
 });
 console.log(JSON.stringify({ mobileKatex, mobileChecks, mobileTail: (await mp.locator('body').innerText()).replace(/\s+/g, ' ').slice(-600) }, null, 2));
@@ -109,7 +115,7 @@ console.log(JSON.stringify({ mobileKatex, mobileChecks, mobileTail: (await mp.lo
 await mp.locator('button[aria-label="Open menu"]').click();
 await mp.waitForTimeout(600);
 await mp.screenshot({ path: OUT + 'chat-mobile-drawer.png' });
-const drawerSelect = await mp.locator('aside select').evaluate((s) => s.options[s.selectedIndex]?.text).catch(() => null);
+const drawerSelect = await mp.locator('aside select:visible').evaluate((s) => s.options[s.selectedIndex]?.text).catch(() => null);
 console.log(JSON.stringify({ drawerSelect }, null, 2));
 await mp.locator('button[aria-label="Close menu"]').click().catch(() => {});
 await mp.waitForTimeout(400);

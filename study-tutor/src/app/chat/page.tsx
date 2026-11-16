@@ -182,7 +182,7 @@ export default function ChatPage() {
         {messages.map((msg, index) => (
           <div
             key={index}
-            className={`flex flex-col max-w-[95%] sm:max-w-[85%] rounded-2xl p-4 shadow-md transition-all ${
+            className={`flex flex-col w-full rounded-2xl p-4 shadow-md transition-all ${
               msg.role === 'user'
                 ? 'bg-blue-600/10 border border-blue-500/20 ml-auto'
                 : msg.isError
@@ -223,7 +223,7 @@ export default function ChatPage() {
         ))}
 
         {isLoading && (
-          <div className="flex flex-col max-w-[95%] sm:max-w-[85%] rounded-2xl p-4 bg-slate-900/40 border border-slate-800/60">
+          <div className="flex flex-col w-full rounded-2xl p-4 bg-slate-900/40 border border-slate-800/60">
             <div className="flex items-center justify-between mb-2 text-xs">
               <span className="font-bold text-indigo-400">AI Tutor</span>
               <span className="text-slate-500 animate-pulse">Thinking…</span>
