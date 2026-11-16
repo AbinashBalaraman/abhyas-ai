@@ -41,8 +41,25 @@ body {
   background: rgba(15, 23, 42, 0.6) !important;
   border: 1px solid rgba(51, 65, 85, 0.5) !important;
   border-radius: 0.75rem !important;
+  /* Long display equations must scroll inside this box instead of
+     overflowing the page or being clipped. max-width:100% keeps the
+     box inside its container (no page-level horizontal scroll) while
+     overflow-x:auto exposes the inner natural-width formula. */
+  max-width: 100% !important;
   overflow-x: auto !important;
   overflow-y: hidden !important;
+}
+
+/* Display math must keep its natural width so .katex-display can scroll
+   it horizontally. The inline rule below caps .katex at max-width:100%,
+   which for display math clips the formula instead of scrolling. */
+.katex-display > .katex {
+  max-width: none !important;
+  width: max-content;
+  min-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  white-space: nowrap;
 }
 
 .katex {
