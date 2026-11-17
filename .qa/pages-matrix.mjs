@@ -511,7 +511,10 @@ async function runMobileEG(browser) {
         // Re-open and click overlay to close
         await openBtn.click();
         await settle(page, 600);
-        const overlay = page.locator(`${drawerSel} [aria-hidden="true"]`).first();
+        // The backdrop is the drawer container's first absolute-inset child.
+        // (Do NOT target [aria-hidden="true"] — the drawer's own icons carry that
+        // attribute, so clicking one leaves the menu open and fakes a failure.)
+        const overlay = page.locator(`${drawerSel} > div.absolute.inset-0`).first();
         if (await overlay.count()) {
           await overlay.click({ position: { x: 320, y: 400 }, force: true }).catch(() => {});
         } else {

@@ -39,7 +39,7 @@ long-input test as the off-topic test), which has been corrected here.
 | G1 | PASS | Tab traversal reaches the controls with a visible focus ring (noFocus=0 across sampled controls). | `.qa/shots/pages-matrix/G1-keyboard.png` |
 | G2 | PASS | Measured at 390x844 after the fix: "Ask the AI tutor" 169x44 (was 163x42), "Mark as Mastered" 232x44 (was 238x42); desktop stays compact via `sm:min-h-0`. Previously measured 0 controls under 44px on `/`, `/chapters`, `/study-plan`. | `.qa/shots/pages-matrix/G2-flashcards-mark-mastered-mobile.png` |
 | G3 | PASS | 21 sampled body/muted/label colours, 0 below the 4.5:1 threshold. | `.qa/shots/pages-matrix/G3-contrast-home.png` |
-| G4 | PASS | Mobile drawer opens (links 6 → 12, drawer 0 → 1), Escape closes it and returns focus to "Open menu", overlay click also closes. | `.qa/shots/pages-matrix/E-home-m.png` |
+| G4 | PASS | Re-measured at 390px and 320px with the backdrop selector corrected (the old harness clicked an `aria-hidden` icon inside the drawer, which left it open and produced a false FAIL). Opens from "Open menu"; tapping the backdrop closes it; Escape closes it; focus returns to "Open menu" in both cases. | `.qa/shots/G4-menu-390.png`, `.qa/shots/G4-menu-320.png` |
 | G5 | PASS | No horizontal page scroll at 390x844 or 320x568 across the scanned pages. | `.qa/shots/pages-matrix/G5-390-home.png` |
 | G6 | PASS | 200% zoom screenshots captured for home, dashboard, chapters and chat; layout stays usable. | `.qa/shots/pages-matrix/G6-zoom-home.png` |
 
