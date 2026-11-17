@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { BookIcon, LayersIcon, TargetIcon, ChartIcon } from '@/components/icons';
 
 const READ_KEY = 'abhyas_read_chapters';
@@ -132,7 +133,7 @@ export default function Dashboard() {
                 style={{ width: `${Math.min(100, completionPercentage)}%` }}
               ></div>
             </div>
-            <a href="/chapters" className="text-[11px] text-indigo-300 hover:text-indigo-200 mt-2">Read chapters →</a>
+            <Link href="/chapters" className="text-[11px] text-indigo-300 hover:text-indigo-200 mt-2">Read chapters →</Link>
           </div>
 
           <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between">
@@ -143,7 +144,7 @@ export default function Dashboard() {
               <span className="text-4xl font-extrabold text-purple-400">{masteredCount}</span>
               <span className="text-xs text-slate-500">flashcards</span>
             </div>
-            <a href="/flashcards" className="text-[11px] text-indigo-300 hover:text-indigo-200 mt-3">Practice flashcards →</a>
+            <Link href="/flashcards" className="text-[11px] text-indigo-300 hover:text-indigo-200 mt-3">Practice flashcards →</Link>
           </div>
 
           <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between">
@@ -190,8 +191,8 @@ export default function Dashboard() {
                   Quiz / mock-test scoring is not implemented yet, so there is no accuracy chart.
                 </p>
                 <div className="flex flex-wrap justify-center gap-2 mt-4">
-                  <a href="/chapters" className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg transition-colors">Browse chapters</a>
-                  <a href="/chat" className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg transition-colors">Ask the tutor</a>
+                  <Link href="/chapters" className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg transition-colors">Browse chapters</Link>
+                  <Link href="/chat" className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg transition-colors">Ask the tutor</Link>
                 </div>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getChapters } from '@/lib/db';
 import { ChatIcon, BookIcon, CalendarIcon, LayersIcon, ChartIcon, ArrowRightIcon, TargetIcon } from '@/components/icons';
 
@@ -60,12 +61,12 @@ export default async function Home() {
             >
               Ask the AI tutor <ArrowRightIcon className="w-4 h-4" />
             </a>
-            <a
+            <Link
               href="/chapters"
               className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-200 font-semibold text-sm px-5 py-2.5 rounded-xl transition-all"
             >
               Browse chapters
-            </a>
+            </Link>
           </div>
           <p className="text-xs text-slate-500 pt-1">
             {chapters.length} chapters · {subjects.length} subjects (counted live from the books on disk)

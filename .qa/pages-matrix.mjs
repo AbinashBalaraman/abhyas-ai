@@ -499,10 +499,10 @@ async function runMobileEG(browser) {
         await shot(page, 'G4-menu-escape.png');
         const linksAfterEsc = await countLinks();
         const drawerAfterEsc = await drawerCount();
-        const focusBack = await page.evaluate(() => {
+        const focusBack = (await page.evaluate(() => {
           const el = document.activeElement;
           return (el && (el.getAttribute('aria-label') || el.textContent || el.tagName)) || '';
-        }).trim();
+        })).trim();
         const closedEsc = (linksAfterEsc <= linksClosed) && drawerAfterEsc === 0;
         g4d.push(`linksAfterEsc=${linksAfterEsc}`, `drawerAfterEsc=${drawerAfterEsc}`, `focus="${focusBack}"`, `closedEsc=${closedEsc}`);
         if (!closedEsc) g4ok = false;

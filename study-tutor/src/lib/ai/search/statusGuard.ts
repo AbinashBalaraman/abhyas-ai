@@ -14,7 +14,6 @@ const CITATION = /\[(\d{1,2})\]/g;
 
 const DECLARED_VERBS = /\b(declared|announced|released|published|out\b|available|uploaded|live\b|now\s+live)\b/i;
 const STATUS_SUBJECT = /\b(result|results|score\s*card|scorecard|merit\s*list|cut[\s-]?off|notification|admit\s*card|answer\s*key)\b/i;
-const HEDGED = /\b(expected|likely|tentative|anticipated|scheduled|probable|reportedly|rumou?red|may\s+be|might\s+be|could\s+be|soon|to\s+be\s+declared|awaited)\b/i;
 
 // Date-like tokens
 const DATE_SOURCE = String.raw`\b(?:\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{2,4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{2,4}|today|yesterday|tomorrow)\b`;
