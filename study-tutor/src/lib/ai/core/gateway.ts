@@ -13,7 +13,7 @@ export type ModelTier = 'OPENROUTER';
 
 /** Same concrete free model the study-plan route uses when the auto router
  *  comes back empty (see src/app/api/study-plan/route.ts). */
-const FALLBACK_FREE_MODEL = 'nvidia/nemotron-3.5-lightning:free';
+const FALLBACK_FREE_MODEL = 'dots-studio/dots-3-note-preview:free';
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -49,7 +49,7 @@ export class MultiTierModelGateway {
     });
 
     const openRouterMessages = sanitizedMessages.map((m) => ({ role: m.role, content: m.content }));
-    const options = { system: systemPrompt, temperature: 0.4, maxTokens: 2500 };
+    const options = { system: systemPrompt, temperature: 0.4, maxTokens: 6000 };
 
     let result;
     try {

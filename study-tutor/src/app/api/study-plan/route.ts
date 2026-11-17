@@ -38,7 +38,7 @@ Format the plan in beautiful, clean markdown with clear headings, bold text, bul
     // The auto router can spend its whole budget on reasoning and come back
     // empty after two minutes (measured). A concrete free model answers the same
     // prompt in seconds, so fall back to it rather than failing the planner.
-    const FALLBACK_FREE_MODEL = 'nvidia/nemotron-3.5-lightning:free';
+    const FALLBACK_FREE_MODEL = 'dots-studio/dots-3-note-preview:free';
     let result;
     try {
       result = await callLLM(model, systemPrompt, userMessage);

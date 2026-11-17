@@ -37,7 +37,7 @@ interface OpenRouterResponse {
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const DEFAULT_MODEL = 'openrouter/free';
 const DEFAULT_MAX_TOKENS = 2500;
-const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_TIMEOUT_MS = 90_000;
 
 export function getConfiguredModel(): string {
   return (process.env.OPENROUTER_MODEL || DEFAULT_MODEL).trim() || DEFAULT_MODEL;
@@ -189,7 +189,7 @@ export async function callOpenRouter(
     } catch (err) {
       lastError = err;
       const status = err instanceof AIProviderError ? err.status : undefined;
-      const retryable = status === 429 || (status !== undefined && status >= 500) || status === undefined;
+      const retryable = (status !== undefined && status >= 500) || status === undefined;
       if (!retryable) throw err;
     }
   }
