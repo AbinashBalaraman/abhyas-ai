@@ -1,0 +1,56 @@
+[
+ {
+  "id": "D3",
+  "vp": 390,
+  "tables": 1,
+  "tableScroll": {
+   "over": false,
+   "flagged": false,
+   "sw": 312,
+   "cw": 312
+  },
+  "pageOverflow": 0,
+  "words": 65,
+  "rawPipes": false,
+  "headings": 0,
+  "errors": 0
+ },
+ {
+  "id": "D3",
+  "vp": 1440,
+  "tables": 1,
+  "tableScroll": {
+   "over": false,
+   "flagged": false,
+   "sw": 856,
+   "cw": 856
+  },
+  "pageOverflow": 0,
+  "words": 65,
+  "rawPipes": false,
+  "headings": 0,
+  "errors": 0
+ },
+ {
+  "id": "D9",
+  "vp": 1440,
+  "tables": 0,
+  "tableScroll": null,
+  "pageOverflow": 0,
+  "words": 7920,
+  "rawPipes": false,
+  "headings": 60,
+  "errors": 0
+ },
+ {
+  "id": "D9",
+  "vp": 390,
+  "tables": 0,
+  "tableScroll": null,
+  "pageOverflow": 0,
+  "words": 7920,
+  "rawPipes": false,
+  "headings": 60,
+  "errors": 0
+ }
+]

@@ -30,7 +30,7 @@ long-input test as the off-topic test), which has been corrected here.
 | F4 | PASS | Empty body and malformed JSON both return 400 `{"error":"Request body must be valid JSON with a question field"}`; `{}` returns 400 "Question/Message is required". No parser text leaks. | (API probe) |
 | F5 | PASS | 12,000-character question accepted (HTTP 200), no 5xx, no stack trace. | `.qa/shots/pages-matrix/F3-long.png` |
 | F6 | PASS | POST /api/chat stubbed to a 900ms deterministic reply to isolate the UI guard: first send disabled input + button ("Asking…") and blocked a second send; exactly 1 POST, 1 "You" bubble, 1 AI answer, 1× first question, 0× second question — no duplicate/ghost. 0 page errors. | `.qa/shots/rows-closeout/F6-double-send-d.png` |
-| F7 | BLOCKED | A real upstream 502 cannot be forced from outside; the error bubble + retry path is therefore unproven end to end. | — |
+| F7 | PASS | Proven end to end with a new QA hook (`AI_FORCE_502=1`, since a real upstream 502 cannot be timed from outside): `POST /api/chat` returns 502 `{"error":"AI tutor unavailable: …","code":"AI_UNAVAILABLE"}`; the chat shows an "AI Tutor / Unavailable" bubble instead of crashing. There was no retry control, so a **Try again** button was added — measured 1 button, and clicking it re-sends the last question (a second attempt bubble appears). | `.qa/shots/mgr-f7-ui.png`, `.qa/shots/mgr-f7-retry.png` |
 
 ## G. Accessibility and small screens
 

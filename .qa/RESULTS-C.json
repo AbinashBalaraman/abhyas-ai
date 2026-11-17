@@ -1,0 +1,101 @@
+[
+ {
+  "id": "C1",
+  "q": "When is the SSC CGL 2026 exam?",
+  "expect": "search",
+  "status": 200,
+  "chars": 329,
+  "web": 1,
+  "rag": 0,
+  "excerpt": "The SSC CGL 2026 Tier 1 exam is scheduled from **September 30 to October 30, 2026** [2]. Since today is Novemb",
+  "secs": 9
+ },
+ {
+  "id": "C2",
+  "q": "SSC CHSL 2025 admit card",
+  "expect": "search",
+  "status": 200,
+  "chars": 1860,
+  "web": 3,
+  "rag": 0,
+  "excerpt": "Based on the latest updates available, here's what I can tell you about the **SSC CHSL 2025 admit card** situa",
+  "secs": 14
+ },
+ {
+  "id": "C3",
+  "q": "IBPS PO 2025 cut off",
+  "expect": "search",
+  "status": 200,
+  "chars": 1073,
+  "web": 1,
+  "rag": 0,
+  "excerpt": "**IBPS PO Mains 2025 Cutoff (Out of 225 Marks)** Based on the latest verified data [1]: | Category | 2024 Cuto",
+  "secs": 16
+ },
+ {
+  "id": "C4",
+  "q": "RRB NTPC vacancies",
+  "expect": "search",
+  "status": 200,
+  "chars": 1489,
+  "web": 3,
+  "rag": 0,
+  "excerpt": "## RRB NTPC – Vacancy Snapshot for 2026 | Category | Total Posts / Vacancies | Current Status & Key Dates | So",
+  "secs": 19
+ },
+ {
+  "id": "C5",
+  "q": "current affairs this week India",
+  "expect": "search",
+  "status": 200,
+  "chars": 787,
+  "web": 3,
+  "rag": 0,
+  "excerpt": "From 9‑15 November 2026, India’s current affairs included the release of a Global TB report showing declining ",
+  "secs": 22
+ },
+ {
+  "id": "C6",
+  "q": "explain simple interest",
+  "expect": "no-search",
+  "status": 200,
+  "chars": 2470,
+  "web": 0,
+  "rag": 1,
+  "excerpt": "Sure! Let’s break down **Simple Interest (SI)** in a clear, step‑by‑step way. --- ### 1️⃣ Core Concepts | Symb",
+  "secs": 10
+ },
+ {
+  "id": "C7",
+  "q": "profit and loss formula",
+  "expect": "no-search",
+  "status": 200,
+  "chars": 1992,
+  "web": 0,
+  "rag": 1,
+  "excerpt": "Profit and loss is one of the most important topics in quantitative aptitude, showing up heavily in SSC CGL, b",
+  "secs": 4
+ },
+ {
+  "id": "C8",
+  "q": "how many questions in SSC CGL Tier 1",
+  "expect": "no-web",
+  "status": 200,
+  "chars": 1108,
+  "web": 0,
+  "rag": 0,
+  "excerpt": "Based on the official exam pattern for SSC CGL Tier 1, here are the complete details: **SSC CGL – Tier 1 (Comp",
+  "secs": 10
+ },
+ {
+  "id": "C9",
+  "q": "explain simple interest and give the latest SSC CGL dates",
+  "expect": "search",
+  "status": 200,
+  "chars": 1795,
+  "web": 3,
+  "rag": 1,
+  "excerpt": "## 1. Simple Interest – Quick Overview Simple Interest (SI) calculates interest **only on the original princip",
+  "secs": 13
+ }
+]
