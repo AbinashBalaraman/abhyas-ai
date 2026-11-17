@@ -168,7 +168,10 @@ function looksLikeStandaloneHeading(line) {
   if (!t || t.length > 70 || t.includes('\u0000')) return false;
   if (LIST.test(t) || HEADING.test(t) || HR.test(t) || BLOCK_PREFIX.test(t)) return false;
   if (t.includes('**') || t.includes('$') || LATEX.test(t)) return false;
-  if (/[.!?,;!?]$/.test(t)) return false; // a trailing ':' (label) is allowed
+  // A full sentence (including Hindi's "।"), a question/exclamation, or any
+  // numbered source citation [1] is prose — never a heading.
+  if (/[.!?,;!?।]$/.test(t)) return false; // a trailing ':' (label) is allowed
+  if (/\[\d{1,2}\]/.test(t)) return false;
   // Connectors are commonly lower-cased in heading-like lines ("Speed and
   // Velocity", "Profit and Loss"), so allow them as long as every substantive
   // word is Capitalised (which still rejects ordinary sentences like
@@ -184,6 +187,8 @@ function looksLikeStandaloneHeading(line) {
 
 function promotePlainHeadings(text) {
   const lines = text.split('\n');
+  // A one-line answer IS the answer, not a heading for something else.
+  if (lines.filter((l) => l.trim()).length <= 1) return text;
   return lines.map((line, i) => {
     if (!looksLikeStandaloneHeading(line)) return line;
     const prev = i > 0 ? lines[i - 1].trim() : '';
@@ -334,6 +339,10 @@ export function normalizeMarkdown(text) {
     if ((lang === '' || lang === 'markdown' || lang === 'md') && /^#{1,6}\s/m.test(whole[2])) clean = whole[2];
   }
 
+  // Some models emit fullwidth/CJK citation brackets (【3】, 〔2〕). Turn them
+  // into plain [n] so the numbered source chips match what the answer cites.
+  clean = clean.replace(/[【〔](\d{1,2})[】〕]/g, '[$1]');
+
   // Protect real fenced code from every math/markdown transform.
   const code = [];
   clean = clean.replace(/```[\s\S]*?(?:```|$)/g, (m) => {
@@ -367,9 +376,10 @@ export function normalizeMarkdown(text) {
   clean = clean.replace(/([^\n])\n(#{1,6}\s+[^\n]+)/g, '$1\n\n$2');
 
   // Tofu-proof: pictographs carry no meaning in an exam answer; arrows stay.
-  // U+20E3 is the combining keycap that remains after stripping `1️⃣`'s
-  // pictograph/variation selector; without it a heading shows a stray `‖`.
-  clean = clean.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{20D0}-\u{20FF}]/gu, '');
+  // Cover notice emoji that live OUTSIDE the old ranges (⏰ U+23F0, ℹ U+2139,
+  // ➕ U+2B00 block) plus variation selectors and the U+20E3 keycap — any of
+  // these renders as an empty box on devices without an emoji font.
+  clean = clean.replace(/[\u{1F000}-\u{1FAFF}\u{2139}\u{231B}\u{23E9}-\u{23F3}\u{23F8}-\u{23FA}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{3030}\u{303D}\u{FE00}-\u{FE0F}\u{20D0}-\u{20FF}]/gu, '');
 
   const restored = clean.replace(/\u0000CODE(\d+)\u0000/g, (_m, i) => code[Number(i)]);
   return stripTrailingSources(restored);

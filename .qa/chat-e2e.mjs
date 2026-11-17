@@ -47,7 +47,10 @@ async function ask(tag, q) {
   await page.waitForTimeout(1500);
   // scroll last message into view
   await page.locator('div').last().scrollIntoViewIfNeeded().catch(() => {});
-  const html = await page.content();
+  // Only the rendered answer matters. page.content() also contains Next's
+  // inline RSC payload with the raw markdown, which would flag every answer
+  // that used \[...\] delimiters even though the UI rendered clean KaTeX.
+  const html = await page.locator('.prose-container').last().innerHTML().catch(() => '');
   const bodyText = (await page.locator('body').innerText()).slice(-3000);
   const katexCount = await page.locator('.katex').count();
   const loadingVisible = await page.locator('[aria-label="Loading"]').count();

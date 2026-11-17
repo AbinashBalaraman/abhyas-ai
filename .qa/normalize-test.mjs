@@ -204,5 +204,31 @@ check('C1 dangling unmatched * at end removed, paired italics kept',
   'Some *italic text* here *',
   (o) => !o.trimEnd().endsWith('*') && o.includes('*italic text*'));
 
+// --- H2: a full sentence must never be promoted to a heading ---------------
+check('H2 Hindi sentence ending in । with [1] is not a heading',
+  fixture('hindi-devanagari'),
+  (o) => !/^#{1,6}\s/.test(o) && o.includes('की अधिसूचना') && /\[1\]।?\s*$/.test(o.trim()));
+
+check('H2 full sentence / question / exclamation and the only line stay prose',
+  'A complete sentence with several words ends here.',
+  (o) => !/^#{1,6}\s/.test(o));
+check('H2 question ending in ? stays prose',
+  'Does this long sentence end with a question mark?',
+  (o) => !/^#{1,6}\s/.test(o));
+check('H2 [n] citation line stays prose',
+  'Registration opens on 1 August 2026 [1]',
+  (o) => !/^#{1,6}\s/.test(o));
+
+// --- H3: notice emoji / variation selectors never render as boxes ----------
+const BOX_GLYPHS = /[\u{1F000}-\u{1FAFF}\u{2139}\u{231B}\u{23E9}-\u{23F3}\u{23F8}-\u{23FA}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{20D0}-\u{20FF}]/u;
+check('H3 fixture note-emoji: emoji stripped, Note: lines intact',
+  fixture('note-emoji'),
+  (o) => !BOX_GLYPHS.test(o) && o.includes('Important:') && o.includes('Note:') &&
+    o.includes('Tip:') && o.includes('[1]') && o.includes('[2]'));
+
+check('H1 fullwidth citation brackets normalized to [n]',
+  'The exam is in October 2026【3】 and registration opens 1 August 2026〔1〕.',
+  (o) => o.includes('October 2026[3]') && o.includes('1 August 2026[1]') && !/[【】〔〕]/.test(o));
+
 console.log(failures === 0 ? 'NORMALIZE OK' : `NORMALIZE FAIL (${failures})`);
 process.exit(failures === 0 ? 0 : 1);

@@ -11,11 +11,12 @@ import { fileURLToPath } from 'node:url';
 const BASE = process.env.BASE || 'http://localhost:3100';
 const QA = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(QA, 'shots');
-const FIXTURES = ['mispaired', 'unbalanced-dollar', 'bracket-stray', 'real-flint', 'real-compound', 'real-particle', 'keycap-emoji', 'live-simple-1', 'live-compound-2', 'heading-steps-longmath', 'trailing-sources'];
+const FIXTURES = ['mispaired', 'unbalanced-dollar', 'bracket-stray', 'real-flint', 'real-compound', 'real-particle', 'keycap-emoji', 'live-simple-1', 'live-compound-2', 'heading-steps-longmath', 'trailing-sources', 'hindi-devanagari', 'note-emoji'];
 const VIEWPORTS = [{ tag: 'd', width: 1440, height: 900 }, { tag: 'm', width: 390, height: 844 }];
 const FORBIDDEN = ['\\frac', '\\text{', '$$', '**', '## ', '\\[', '\\(', '\\times', '\\[', '\\]', '\u20E3', '\uFE0F'];
-// C1 fixture exercises a truncated sources footer and has no maths at all.
-const NO_MATH = new Set(['trailing-sources']);
+// C1 / H1 / H3 fixtures exercise prose only and contain no maths at all.
+const NO_MATH = new Set(['trailing-sources', 'hindi-devanagari', 'note-emoji']);
+const BOX_GLYPHS = /[\u{1F000}-\u{1FAFF}\u{2139}\u{231B}\u{23E9}-\u{23F3}\u{23F8}-\u{23FA}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{20D0}-\u{20FF}]/u;
 
 fs.mkdirSync(SHOTS, { recursive: true });
 let failures = 0;
@@ -56,6 +57,7 @@ try {
         return (cs[cs.length - 1]?.innerText || '').trim().length > 20;
       }, null, { timeout: 15000 });
       await page.locator('[aria-label="Loading"]').waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
+      await page.evaluate(() => document.fonts.ready); // self-hosted Devanagari font must be ready before measuring
       await page.waitForTimeout(250);
 
       const dom = await page.evaluate(() => {
@@ -75,6 +77,21 @@ try {
           olStarts: [...document.querySelectorAll('.prose-container ol')].map((o) => o.getAttribute('start')),
           scrollers: [...document.querySelectorAll('.prose-container .katex-display, .prose-container .qa-table-scroll')]
             .map((e) => ({ flagged: e.dataset.scrollable, over: e.scrollWidth > e.clientWidth + 2 })),
+          devanagariFonts: [...document.fonts]
+            .filter((f) => /Devanagari/i.test(f.family))
+            .map((f) => ({ family: f.family, status: f.status })),
+          // Canvas metrics: real Devanagari glyphs have a different advance
+          // width from the tofu rectangles a missing font would draw.
+          glyphWidths: (() => {
+            const ctx = document.createElement('canvas').getContext('2d');
+            const sample = 'की अधिसूचना';
+            const ff = getComputedStyle(document.body).fontFamily;
+            ctx.font = `32px ${ff}`;
+            const real = ctx.measureText(sample).width;
+            ctx.font = '32px "ThisFontDoesNotExistXYZ"';
+            const missing = ctx.measureText(sample).width;
+            return { real, missing };
+          })(),
           html: prose ? prose.innerHTML : '',
         };
       });
@@ -93,6 +110,18 @@ try {
         if (/sources\s*:/i.test(dom.text)) problems.push('trailing Sources footer still visible');
         if (/[*[]\s*$/.test(dom.text)) problems.push('dangling * or [ at end of answer');
         if (!/\[1\]/.test(dom.text) || !/\[2\]/.test(dom.text)) problems.push('numbered citations lost');
+      }
+      if (name === 'hindi-devanagari') {
+        if (!dom.text.includes('की अधिसूचना')) problems.push('Devanagari text missing from answer');
+        if (!dom.devanagariFonts.some((f) => f.status === 'loaded')) problems.push('self-hosted Devanagari font not loaded');
+        if (!(dom.glyphWidths.real > 0 && Math.abs(dom.glyphWidths.real - dom.glyphWidths.missing) > 1)) {
+          problems.push('Devanagari metrics match tofu (no real glyphs)');
+        }
+        if (dom.headings.some((h) => /[अ-ह]/.test(h))) problems.push('Hindi sentence was promoted to a heading');
+      }
+      if (name === 'note-emoji') {
+        if (BOX_GLYPHS.test(dom.text)) problems.push('emoji / variation-selector box glyph still visible');
+        if (!['Note:', 'Important:', 'Tip:'].every((label) => dom.text.includes(label))) problems.push('notice labels lost');
       }
       if (name === 'heading-steps-longmath') {
         if (!dom.headings.some((h) => /speed and velocity explained/i.test(h))) problems.push('plain heading did not render as a heading');
