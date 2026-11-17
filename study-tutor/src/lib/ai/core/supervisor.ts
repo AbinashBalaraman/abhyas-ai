@@ -9,6 +9,7 @@ import { WebResearchWorker } from '../workers/webResearchWorker';
 import { UnifiedSearchAdapter } from '../search/unifiedSearch';
 import { shouldSearchWeb, WEB_SEARCH_SYSTEM_RULE } from '../search/needSearch';
 import { resolveFollowUpQuestion } from '../search/resolveQuery';
+import { guardStatusClaims } from '../search/statusGuard';
 
 /** Newest-first ordering key for a search result (RSS pubDate / ISO date). */
 function publishedTime(s: WebSource): number {
@@ -160,7 +161,10 @@ export class MasterSupervisorOrchestrator {
     // Throws AIProviderError on failure — the API route shows a clear error.
     // There is deliberately no canned fallback answer here.
     const modelResult = await this.gateway.executeChat(messages, systemPrompt, preferredModel);
-    const finalResponse = modelResult.text;
+
+    // Never let the model upgrade an "expected" status into a "declared" one:
+    // a status verb survives only if the cited source itself confirms it.
+    const finalResponse = guardStatusClaims(modelResult.text, webSources);
 
     // Only display sources the answer relied on (max 3), never the whole fetch list.
     webSources = selectShownSources(finalResponse, webSources);
