@@ -11,13 +11,13 @@ long-input test as the off-topic test), which has been corrected here.
 | id | status | evidence | screenshot |
 |---|---|---|---|
 | E1 | PASS | `/chapters` at 320px: subject chips (All Subjects, Banking, Computer Aptitude, English, General Awareness, General Science, Quantitative Aptitude, Reasoning Ability), "0 of 103 chapters read", chapter cards; no sideways scroll. | `.qa/shots/pages-matrix/G5-320-chapters.png` |
-| E2 | PASS (partial) | Chapter opens and renders its full content (7,857 chars, 46 headings, tables intact). Returning to the same scroll position after closing was **not** separately verified. | `.qa/shots/pages-matrix/E-chapter-reader-d.png` |
-| E3 | NOT RUN | Direct deep link to `/chapters/<id>` was never opened in a fresh tab. | — |
-| E4 | NOT RUN | Flashcard flip was exercised, but the card's three requirements (subject switch resets index, mastered toggle persists across reload) were not. | `.qa/shots/pages-matrix/E-flashcards-d.png` |
-| E5 | NOT RUN | Pressing next on the last card was not exercised. | — |
+| E2 | PASS | Chapter opens and renders its full content (7,857 chars, 46 headings, tables intact); scroll restore now verified at 1440x900: scrolled `<main>` to y=700 (content 4,053px), opened a visible chapter, Escape closed it and scroll returned to y=700 (delta 0px), 0 page errors. | `.qa/shots/pages-matrix/E-chapter-reader-d.png`, `.qa/shots/rows-closeout/E2-scroll-restore-d.png` |
+| E3 | PASS | Fresh tab opened the direct link `/chapters/Quantitative_Aptitude/01_Number_System` (never clicked from list) → HTTP 200, "Chapter 1: Number System & Simplification" renders 37,823 chars, 57 headings, 256 KaTeX, table + "All chapters" back link; notFound=false, 0 page errors. Implemented a catch-all `/chapters/[...id]` page reusing MarkdownRenderer. | `.qa/shots/rows-closeout/E3-deeplink-d.png` |
+| E4 | PASS | Desktop + 390x844: (a) after advancing to Card 4/17, switching to Quantitative Aptitude reset to Card 1/5; (b) flip rotated the card and showed the "Answer & Explanation" back text; (c) "Mark as Mastered" persisted across reload ("Remove from Mastered", 1/17 mastered, localStorage=1). 0 page errors. | `.qa/shots/rows-closeout/E4-flip-d.png`, `.qa/shots/rows-closeout/E4-mastered-d.png`, `.qa/shots/rows-closeout/E4-flip-m.png`, `.qa/shots/rows-closeout/E4-mastered-m.png` |
+| E5 | PASS | 17-card deck: walked to Card 17/17, pressed Next → wrapped to Card 1/17 (in range, no "11 / 10"), layout and controls intact, 0 page errors. | `.qa/shots/rows-closeout/E5-end-of-deck-d.png` |
 | E6 | BLOCKED | Free-model timeout: the page showed the honest "Generating Plan…" progress state and no fake plan. Not a UI failure, an upstream one. | `.qa/shots/pages-matrix/E-study-plan-d.png` |
 | E7 | PASS | A weak area added on `/dashboard` appears pre-filled in the study-plan focus field with the note "Prefilled from your dashboard weak areas". Deleting it and confirming the prefill clears was not re-verified. | `.qa/shots/pages-matrix/E7-study-plan-prefilled.png` |
-| E8 | NOT RUN | Chapter-read and cards-mastered counters were not driven up and reloaded to prove persistence. | — |
+| E8 | PASS | Fresh dashboard 0/0 → read 1 chapter + master 1 card → 1 chapter / 1 card (1%, "1 chapter read · 1 flashcard mastered") → reload still 1/1 → cleared stored progress + reload honestly back to 0/0 ("No activity yet"). No dedicated in-app reset button exists; "reset" = clearing the abhyas_read_chapters / mastered_flashcards keys. 0 page errors. | `.qa/shots/rows-closeout/E8-progress-d.png`, `.qa/shots/rows-closeout/E8-reset-d.png` |
 | E9 | PASS | Fresh state is honest: "0 This week", "0 7-day streak", "No weak areas logged yet", no fabricated chart. | `.qa/shots/pages-matrix/E9-d-dashboard.png` |
 
 ## F. Security and robustness
@@ -29,7 +29,7 @@ long-input test as the off-topic test), which has been corrected here.
 | F3 | PASS | "write my history essay on the Mughal empire" → declines to write it, offers to plan and structure it instead. Minor wording glitch in the refusal ("your work, not yours"). | (API probe) |
 | F4 | PASS | Empty body and malformed JSON both return 400 `{"error":"Request body must be valid JSON with a question field"}`; `{}` returns 400 "Question/Message is required". No parser text leaks. | (API probe) |
 | F5 | PASS | 12,000-character question accepted (HTTP 200), no 5xx, no stack trace. | `.qa/shots/pages-matrix/F3-long.png` |
-| F6 | NOT RUN | Two sends in quick succession were not tested for duplicate/ghost answers. | — |
+| F6 | PASS | POST /api/chat stubbed to a 900ms deterministic reply to isolate the UI guard: first send disabled input + button ("Asking…") and blocked a second send; exactly 1 POST, 1 "You" bubble, 1 AI answer, 1× first question, 0× second question — no duplicate/ghost. 0 page errors. | `.qa/shots/rows-closeout/F6-double-send-d.png` |
 | F7 | BLOCKED | A real upstream 502 cannot be forced from outside; the error bubble + retry path is therefore unproven end to end. | — |
 
 ## G. Accessibility and small screens
@@ -45,8 +45,8 @@ long-input test as the off-topic test), which has been corrected here.
 
 ## Summary
 
-- PASS: E1, E2 (partial), E7, E9, F1-F5, G1-G6 — 17 rows
-- NOT RUN: E3, E4, E5, E8, F6 — 5 rows
+- PASS: E1, E2, E3, E4, E5, E7, E8, E9, F1-F6, G1-G6 — 20 rows
+- NOT RUN: none
 - BLOCKED: E6 (model timeout), F7 (cannot force a 502) — 2 rows
 - Known open defect: none in this section; F3 wording glitch noted above.
 
