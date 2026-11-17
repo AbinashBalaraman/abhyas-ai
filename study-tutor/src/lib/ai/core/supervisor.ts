@@ -413,16 +413,18 @@ export class MasterSupervisorOrchestrator {
     const comparisonBlock = comparison
       ? `\nCOMPARISON QUESTION — COVER BOTH EXAMS: The student explicitly asked to compare ${comparison.subjects.map(s => s.label).join(' and ')} (field: ${comparison.aspect}). Answer with a side-by-side section or a markdown table using the SAME comparable fields for EACH exam. Never answer only the first exam and never merge the two into one generic answer. Attribution rule: a numbered source labelled "Exam: X" may only be cited for X — never attach one exam's citation to the other exam's facts.
    - The numbered sources are supplementary, not a gate. Search results are usually news about a different stage (notification, admit card, result), so do NOT refuse the comparison, and do NOT say the syllabus/pattern is unavailable, merely because no source spells it out.
-   - Structural fields (${comparison.aspect}, stages, subjects, marks, eligibility, selection process) are established knowledge: answer them fully for both exams from what you know, and add "(general knowledge — check the official notification)" once per exam if no source covers that exam.
+   - CITED EXAMS: if a numbered source covers an exam, that exam's column MUST be filled from that source and cited with [n]. A column that cites a source must NOT contain "(general knowledge — check the official notification)" or any similar disclaimer.
+   - UNSOURCED EXAMS ONLY: the general-knowledge disclaimer is allowed ONLY for an exam with NO numbered source at all. Use at most ONE such disclaimer sentence in the entire answer, and never write a disclaimer that contradicts a [n] citation in the same answer (for example, never call an exam's details "general knowledge" in an answer that cites a source for that same exam).
+   - Structural fields (${comparison.aspect}, stages, subjects, marks, eligibility, selection process) may be completed from established knowledge ONLY for an exam that has no numbered source; never use it to override or pad a column that has a matching source.
    - Reserve source-backed answers for volatile facts (dates, vacancies, cut-offs, results) and mark them with their [n] citation.\n`
       : '';
 
     // A comparison half without a usable web source is NOT a reason to give the
     // student half an answer: the same syllabus/pattern question asked on its own
-    // is answered from established knowledge. Keep that ability, but mark the
-    // half as general knowledge and never borrow the other exam's citations.
+    // is answered from established knowledge. Keep that ability, but confine the
+    // general-knowledge disclaimer to that unsourced half only.
     const missingExamBlock = examsWithoutSources.length
-      ? `\nUNSOURCED HALF: no current web result covers ${examsWithoutSources.join(' and ')}. Still fill that column from your own established knowledge of this exam (exactly as you would if it were asked alone), ending that column with "(general knowledge — check the official notification)". Do not cite any numbered source for it and do not copy facts across from the other exam.\n`
+      ? `\nUNSOURCED EXAM(S): no current web result covers ${examsWithoutSources.join(' and ')}. You may fill only those exam(s)' columns from your own established knowledge (exactly as you would if asked alone). Any general-knowledge disclaimer must apply ONLY to these unsourced exam(s), must appear at most ONCE in the whole answer, and must never appear on a column that cites a numbered source. Do not cite any numbered source for the unsourced exam(s) and do not copy facts across from another exam.\n`
       : '';
 
     const today = new Date().toISOString().slice(0, 10);
