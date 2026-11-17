@@ -27,6 +27,7 @@ export default function Sidebar() {
 
   // Close mobile menu on route change
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional reset on navigation
     setMobileOpen(false);
   }, [pathname]);
 

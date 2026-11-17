@@ -21,6 +21,7 @@ const SCRIPTS = [
   'mobile-card-check.mjs',
   'progress-check.mjs',
   'pages-check.mjs',
+  'pages-matrix.mjs',
   'study-plan-check.mjs',
   'websearch-check.mjs',
   'normalize-test.mjs',

@@ -18,12 +18,24 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  let body: Record<string, unknown>;
   try {
-    const body = await request.json();
-    const question = body.question || body.message;
-    const model = body.model || 'openrouter/free';
-    const sessionId = body.sessionId || request.headers.get('x-session-id') || 'default';
-    const clientHistory = body.history || [];
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json(
+      { error: "Request body must be valid JSON with a question field" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const question = (body?.question || body?.message) as string | undefined;
+    const model = (body?.model as string | undefined) || 'openrouter/free';
+    const sessionId =
+      (body?.sessionId as string | undefined) ||
+      request.headers.get('x-session-id') ||
+      'default';
+    const clientHistory = Array.isArray(body?.history) ? body.history : [];
 
     if (!question || !question.trim()) {
       return NextResponse.json(

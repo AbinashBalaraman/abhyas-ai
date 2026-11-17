@@ -66,6 +66,9 @@ export default function Dashboard() {
         const data = await res.json().catch(() => ({}));
         if (data.storage) setStorage(data.storage);
       }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('abhyas:weak-areas-updated'));
+      }
     } catch (error) {
       console.error('Failed to save weak area:', error);
     }

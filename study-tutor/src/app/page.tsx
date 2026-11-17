@@ -56,13 +56,13 @@ export default async function Home() {
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <a
               href="/chat"
-              className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-lg shadow-indigo-500/20 transition-all"
+              className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-lg shadow-indigo-500/20 transition-all"
             >
               Ask the AI tutor <ArrowRightIcon className="w-4 h-4" />
             </a>
             <a
               href="/chapters"
-              className="inline-flex items-center gap-2 bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-200 font-semibold text-sm px-5 py-2.5 rounded-xl transition-all"
+              className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-200 font-semibold text-sm px-5 py-2.5 rounded-xl transition-all"
             >
               Browse chapters
             </a>
