@@ -82,8 +82,13 @@ export function resolveFollowUpQuestion(
   const shortOrFragment = q.split(/\s+/).length <= 5 || q.length <= 40;
   const hasFollowupCue = FOLLOWUP_CUE_RE.test(q) || PRONOUN_FOLLOWUP_RE.test(q) || /^and\b/i.test(q);
   const startsGeneric = /^(syllabus|exam date|date|pattern|vacancy|vacancies|eligibility|admit card|result|cut ?off|notification|fees?|age limit|selection process|negative marking|apply|application)\b/i.test(q);
+  // A question that carries its own subject ("explain photosynthesis", "what is
+  // compound interest") must never inherit the previous exam just because it is
+  // short. Only fragments and pronoun/connector follow-ups inherit.
+  const selfContained = /\b(explain|define|what is|what are|how (?:do|does|to|many|much)|why|calculate|solve|prove|derive|difference between|describe|summari[sz]e|examples?)\b/i.test(q)
+    || /^(tell me|give me|show me|list|write|compare)\b/i.test(q);
 
-  const shouldInherit = !!topic && (hasFollowupCue || (shortOrFragment && startsGeneric) || (shortOrFragment && !EXPLICIT_NEW_TOPIC_RE.test(q) && EXAM_TOPIC_RE.test(topic)));
+  const shouldInherit = !!topic && !selfContained && (hasFollowupCue || (shortOrFragment && startsGeneric));
 
   if (!shouldInherit) return { resolved: q, topic, inherited: false };
   if (isExplicitNewTopic(q, topic)) return { resolved: q, topic, inherited: false };
