@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { callLLM } from '@/lib/ai/llm';
 import { AIProviderError } from '@/lib/ai/openrouter';
+import { getSessionUser } from '@/lib/auth/session';
+import { getBalance, chargeCredits } from '@/lib/billing/credits';
+import { isPaywallEnabled, CREDIT_COSTS } from '@/lib/billing/config';
 
 export async function POST(request: Request) {
   try {
@@ -11,6 +14,28 @@ export async function POST(request: Request) {
         { error: "Exam type is required" },
         { status: 400 }
       );
+    }
+
+    // --- Optional credit enforcement (off by default: PAYWALL_ENABLED). ---
+    const paywall = isPaywallEnabled(request);
+    const session = paywall ? getSessionUser(request) : null;
+    const required = CREDIT_COSTS.studyPlan;
+    let balanceAfter = 0;
+    let charged = 0;
+    if (paywall) {
+      if (!session) {
+        return NextResponse.json(
+          { error: 'Sign in required', code: 'AUTH_REQUIRED' },
+          { status: 401 }
+        );
+      }
+      const balance = getBalance(session.id);
+      if (balance < required) {
+        return NextResponse.json(
+          { error: 'Insufficient credits', code: 'INSUFFICIENT_CREDITS', balance, required },
+          { status: 402 }
+        );
+      }
     }
 
     const weakAreasClause = weakAreas
@@ -50,7 +75,19 @@ Format the plan in beautiful, clean markdown with clear headings, bold text, bul
     }
     const { text: plan, model: modelUsed } = result;
 
-    return NextResponse.json({ plan, model: modelUsed });
+    // Charge only AFTER a successful plan (fallback included), so failures cost nothing.
+    if (paywall && session) {
+      const charge = chargeCredits(session.id, required, 'charge:study_plan');
+      if (charge.ok) {
+        balanceAfter = charge.balance;
+        charged = required;
+      }
+    }
+
+    return NextResponse.json({
+      plan, model: modelUsed,
+      ...(paywall ? { balance: balanceAfter, charged } : {}),
+    });
   } catch (error) {
     console.error('Error in study plan API route:', error);
     if (error instanceof AIProviderError) {
