@@ -5,6 +5,8 @@
  * Pure function, no I/O. Only recent turns are considered (last ~6 by default).
  */
 
+import { mentionsMultipleExams } from './examComparison';
+
 export interface ChatTurn {
   role: string;
   content: string;
@@ -78,6 +80,12 @@ export function resolveFollowUpQuestion(
 
   const recent = history.slice(-windowSize);
   const topic = findRecentTopic(recent);
+
+  // A question that names two exams ("compare SSC CGL and IBPS PO syllabus")
+  // is self-contained. Never rewrite it around one inherited topic — and never
+  // let the "already contains the topic" prefix shortcut below collapse it to
+  // just the first exam. The search layer handles each exam separately.
+  if (mentionsMultipleExams(q)) return { resolved: q, topic, inherited: false };
 
   const shortOrFragment = q.split(/\s+/).length <= 5 || q.length <= 40;
   const hasFollowupCue = FOLLOWUP_CUE_RE.test(q) || PRONOUN_FOLLOWUP_RE.test(q) || /^and\b/i.test(q);

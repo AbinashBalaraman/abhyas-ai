@@ -1,7 +1,7 @@
 import { AgentRegistry } from './registry';
 import { SessionMemoryManager } from './memory';
 import { MultiTierModelGateway, ChatMessage } from './gateway';
-import { AgentContext, Source, WebSource, WorkerResult } from './types';
+import { AgentContext, NormalizedSearchResult, Source, WebSource, WorkerResult } from './types';
 import { ExamIntelWorker } from '../workers/examIntelWorker';
 import { KnowledgeRAGWorker } from '../workers/knowledgeRAGWorker';
 import { QuizGeneratorWorker } from '../workers/quizGeneratorWorker';
@@ -20,6 +20,17 @@ function publishedTime(s: WebSource): number {
 
 function publisherOf(s: WebSource): string {
   try { return new URL(s.url).hostname.replace(/^www\./, ''); } catch { return s.provider || 'source'; }
+}
+
+/** For a comparison, prefer pages that actually discuss the shared field
+ *  (syllabus / exam pattern) over dated news about some other exam stage. */
+function aspectRelevance(r: NormalizedSearchResult, aspect: string): number {
+  const hay = `${r.title || ''} ${r.snippet || ''} ${r.content || ''}`.toLowerCase();
+  let score = 0;
+  if (/syllabus/.test(aspect) && /\bsyllabus\b/.test(hay)) score += 5;
+  if (/pattern/.test(aspect) && /\b(?:exam\s+pattern|pattern|question\s+paper)\b/.test(hay)) score += 5;
+  if (/\bofficial\b|\bgov\.in\b|\bac\.in\b/.test(hay)) score += 1;
+  return score;
 }
 
 /** The exact block the model sees: numbered, dated, newest-first, with the
@@ -156,7 +167,7 @@ export class MasterSupervisorOrchestrator {
         const perExam = await Promise.all(comparison.subjects.map(async (subject) => {
           try {
             const res = await UnifiedSearchAdapter.getInstance().search(
-              `${subject.label} ${comparison.aspect}`, { maxResults: 5 }
+              `${subject.label} ${comparison.aspect}`, { maxResults: 10 }
             );
             return { subject, results: res.results };
           } catch (error) {
@@ -169,7 +180,9 @@ export class MasterSupervisorOrchestrator {
         for (const { subject, results } of perExam) {
           const forExam = results
             .filter(r => /^https?:\/\//.test(r.url) && resultMatchesSubject(r, subject))
-            .sort((a, b) => publishedTime(b) - publishedTime(a))
+            .sort((a, b) =>
+              (aspectRelevance(b, comparison.aspect) - aspectRelevance(a, comparison.aspect)) ||
+              publishedTime(b) - publishedTime(a))
             .slice(0, 2)
             .map(r => ({
               title: r.title, url: r.url, snippet: r.snippet, provider: r.provider,
@@ -242,7 +255,10 @@ export class MasterSupervisorOrchestrator {
           const covered = comparison.subjects
             .filter(s => !examsWithoutSources.includes(s.label))
             .map(s => s.label);
-          finalResponse += `\n\n_Verification note: I could verify ${covered.join(' and ')} from the search results; I could not verify the ${examsWithoutSources.join(' and ')} half from current sources. Please check that exam's official website._`;
+          const note = covered.length
+            ? `_Verification note: the ${covered.join(' and ')} half is from current sources; the ${examsWithoutSources.join(' and ')} half is from general knowledge, so confirm it on that exam's official website before relying on it._`
+            : `_Verification note: current search did not return usable sources for ${examsWithoutSources.join(' and ')}, so both halves are from general knowledge — confirm details on each exam's official website._`;
+          finalResponse += `\n\n${note}`;
         }
         if (!/as of|checked on|updated on|information (?:is )?from|ke hisaab se/i.test(finalResponse)) {
           const today = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -394,9 +410,24 @@ export class MasterSupervisorOrchestrator {
       ? `\nINHERITED TOPIC (follow-up): The student's latest message refers to "${resolvedQuery.topic}". Interpret short follow-ups (e.g. "and its syllabus") in that context and answer for that topic.\n`
       : '';
 
+    const comparisonBlock = comparison
+      ? `\nCOMPARISON QUESTION — COVER BOTH EXAMS: The student explicitly asked to compare ${comparison.subjects.map(s => s.label).join(' and ')} (field: ${comparison.aspect}). Answer with a side-by-side section or a markdown table using the SAME comparable fields for EACH exam. Never answer only the first exam and never merge the two into one generic answer. Attribution rule: a numbered source labelled "Exam: X" may only be cited for X — never attach one exam's citation to the other exam's facts.
+   - The numbered sources are supplementary, not a gate. Search results are usually news about a different stage (notification, admit card, result), so do NOT refuse the comparison, and do NOT say the syllabus/pattern is unavailable, merely because no source spells it out.
+   - Structural fields (${comparison.aspect}, stages, subjects, marks, eligibility, selection process) are established knowledge: answer them fully for both exams from what you know, and add "(general knowledge — check the official notification)" once per exam if no source covers that exam.
+   - Reserve source-backed answers for volatile facts (dates, vacancies, cut-offs, results) and mark them with their [n] citation.\n`
+      : '';
+
+    // A comparison half without a usable web source is NOT a reason to give the
+    // student half an answer: the same syllabus/pattern question asked on its own
+    // is answered from established knowledge. Keep that ability, but mark the
+    // half as general knowledge and never borrow the other exam's citations.
+    const missingExamBlock = examsWithoutSources.length
+      ? `\nUNSOURCED HALF: no current web result covers ${examsWithoutSources.join(' and ')}. Still fill that column from your own established knowledge of this exam (exactly as you would if it were asked alone), ending that column with "(general knowledge — check the official notification)". Do not cite any numbered source for it and do not copy facts across from the other exam.\n`
+      : '';
+
     const today = new Date().toISOString().slice(0, 10);
     return `You are Abhyas AI, an intelligent, empathetic, and highly knowledgeable personal study and competitive exam tutor.
-CURRENT REAL-WORLD DATE: ${today}${activeExamContext}${inheritedBlock}
+CURRENT REAL-WORLD DATE: ${today}${activeExamContext}${inheritedBlock}${comparisonBlock}${missingExamBlock}
 
 === STRICT CONVERSATIONAL GUIDELINES ===
 1. Speak naturally, warmly, and like an expert human mentor. Maintain seamless conversational continuity across long multi-turn chats.
@@ -414,6 +445,7 @@ CURRENT REAL-WORLD DATE: ${today}${activeExamContext}${inheritedBlock}
 7. Incorporate verified tool data below whenever provided.
 8. NEVER CROSS-PROMOTE OR PIVOT TO UNRELATED EXAMS:
    - Stay 100% laser-focused on the exact post and exam the student mentioned. If a student asks about RRB Section Controller, do NOT suggest pivoting to RRB ALP or other unrelated exams. Answer ONLY and directly for what the student asked.
+   - Exception: when the student explicitly asks to compare two named exams, both exams ARE the request — follow the COMPARISON QUESTION rule above and cover both side by side.
 ${WEB_SEARCH_SYSTEM_RULE}${verifiedDataBlock}${webBlock}`;
   }
 }

@@ -24,6 +24,8 @@ export interface WebSource {
   publishedDate?: string;
   /** 1-based number shown to the model and on the UI chip ([1], [2], …). */
   citation?: number;
+  /** Which exam a comparison source was fetched for (unset for single-exam answers). */
+  examLabel?: string;
 }
 
 export interface AgentContext {
