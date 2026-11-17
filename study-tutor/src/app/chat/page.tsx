@@ -91,8 +91,13 @@ export default function ChatPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!question.trim()) return;
+    await sendQuestion(question);
+  };
 
-    const userQuestion = question;
+  // Shared by the form and by the "Try again" button on an error bubble.
+  const sendQuestion = async (rawQuestion: string) => {
+    if (!rawQuestion.trim()) return;
+    const userQuestion = rawQuestion;
     setIsLoading(true);
     setMessages(prev => [...prev, { role: 'user', content: userQuestion }]);
     setQuestion('');
@@ -218,6 +223,22 @@ export default function ChatPage() {
             <div className="w-full min-w-0 text-slate-200 leading-relaxed">
               <MarkdownRenderer content={msg.content} />
             </div>
+
+            {msg.isError && (() => {
+              // Re-send the question that produced this error.
+              const lastUser = [...messages.slice(0, index)].reverse().find(m => m.role === 'user');
+              if (!lastUser) return null;
+              return (
+                <button
+                  type="button"
+                  onClick={() => sendQuestion(lastUser.content)}
+                  disabled={isLoading}
+                  className="mt-3 self-start min-h-[44px] px-4 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 text-white text-xs font-semibold transition-all cursor-pointer"
+                >
+                  Try again
+                </button>
+              );
+            })()}
 
             {msg.sources && msg.sources.length > 0 && (
               <div className="mt-3 pt-2 border-t border-slate-800/30 text-xs">

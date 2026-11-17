@@ -157,6 +157,12 @@ export async function callOpenRouter(
   messages: OpenRouterMessage[],
   options: OpenRouterOptions = {}
 ): Promise<{ text: string; model: string }> {
+  // QA hook: the upstream-502 path (error bubble + retry) cannot be produced on
+  // demand from outside, so it is forced through the environment instead.
+  if (process.env.AI_FORCE_502 === '1') {
+    throw new AIProviderError('Upstream model is temporarily unavailable (forced for QA).', 502);
+  }
+
   const model = resolveOpenRouterModel(options.model);
   const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
   const temperature = options.temperature ?? 0.4;
