@@ -35,7 +35,20 @@ The plan must:
 Format the plan in beautiful, clean markdown with clear headings, bold text, bullet points, and tables where appropriate. Do not use emojis anywhere in the plan.
 `;
 
-    const { text: plan, model: modelUsed } = await callLLM(model, systemPrompt, userMessage);
+    // The auto router can spend its whole budget on reasoning and come back
+    // empty after two minutes (measured). A concrete free model answers the same
+    // prompt in seconds, so fall back to it rather than failing the planner.
+    const FALLBACK_FREE_MODEL = 'nvidia/nemotron-3.5-lightning:free';
+    let result;
+    try {
+      result = await callLLM(model, systemPrompt, userMessage);
+      if (!result?.text || result.text.trim().length < 200) throw new Error('empty plan');
+    } catch (primaryError) {
+      if (model === FALLBACK_FREE_MODEL) throw primaryError;
+      console.warn('[study-plan] primary model failed, retrying with fallback:', primaryError instanceof Error ? primaryError.message : primaryError);
+      result = await callLLM(FALLBACK_FREE_MODEL, systemPrompt, userMessage);
+    }
+    const { text: plan, model: modelUsed } = result;
 
     return NextResponse.json({ plan, model: modelUsed });
   } catch (error) {
