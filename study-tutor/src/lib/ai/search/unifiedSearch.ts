@@ -323,10 +323,11 @@ export class UnifiedSearchAdapter {
   }
 
   /**
-   * Search tiers:
-   * 1. Google Gemini grounding (if GEMINI_API_KEY exists)
-   * 2. Brave Search (if BRAVE_SEARCH_API_KEY exists)
-   * 3. Keyless: rewrite for Indian exams -> Bing/Google News RSS + Bing HTML,
+   * Search tiers (first non-empty wins; failures always fall through):
+   * 1. TinyFish Search API (if TINYFISH_API_KEY exists) — PRIMARY, real web pages
+   * 2. Google Gemini grounding (if GEMINI_API_KEY exists)
+   * 3. Brave Search (if BRAVE_SEARCH_API_KEY exists)
+   * 4. Keyless: rewrite for Indian exams -> Bing/Google News RSS + Bing HTML,
    *    filter junk, prefer official/reputable domains, a targeted calendar
    *    second query when no date was found, and fetch the best page texts.
    * All tiers are best-effort: failure never blocks the tutor.
@@ -344,6 +345,19 @@ export class UnifiedSearchAdapter {
     }
     if (process.env.SEARCH_FORCE_EMPTY === '1') {
       return { provider: 'ForcedEmpty', text: '', results: [] };
+    }
+
+    // TinyFish is the PRIMARY web provider: it returns real web pages (official
+    // syllabus PDFs, education publishers) where the keyless news feeds return
+    // only dated news. Keyless engines below remain the fallback chain.
+    const tinyFishKey = process.env.TINYFISH_API_KEY || '';
+    if (tinyFishKey) {
+      try {
+        const tinyFishRes = await this.tryTinyFishSearch(query, tinyFishKey, options);
+        if (tinyFishRes && tinyFishRes.results.length > 0) return tinyFishRes;
+      } catch (e) {
+        console.warn('[UnifiedSearch] TinyFish search failed, falling back...', e instanceof Error ? e.message : e);
+      }
     }
 
     const geminiKey = process.env.GEMINI_API_KEY || '';
@@ -367,6 +381,70 @@ export class UnifiedSearchAdapter {
     }
 
     return this.tryKeylessSearch(query, options);
+  }
+
+  /**
+   * TinyFish Search API — primary web provider. Unlike the keyless news feeds
+   * it returns real web pages (official syllabus PDFs, education sites), which
+   * is what syllabus/subject questions need. Best-effort: returns null on a
+   * non-2xx, timeout, parse error or zero usable results so the caller can fall
+   * back to Gemini / Brave / keyless engines without throwing out of search().
+   */
+  private async tryTinyFishSearch(
+    query: string,
+    apiKey: string,
+    options: SearchOptions
+  ): Promise<{ provider: string; text: string; results: NormalizedSearchResult[] } | null> {
+    const params = new URLSearchParams({ query, location: 'IN' });
+    const response = await fetch(`https://api.search.tinyfish.ai?${params}`, {
+      headers: { 'Accept': 'application/json', 'X-API-Key': apiKey },
+      signal: AbortSignal.timeout(options.timeoutMs || 6000),
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    const rawResults: Array<Record<string, unknown>> = Array.isArray(data?.results) ? data.results : [];
+
+    // Map into the shared shape, preserving the API's `position` order.
+    const raw: NormalizedSearchResult[] = rawResults
+      .map((r, index) => ({ r, index }))
+      .sort((a, b) =>
+        (Number(a.r.position) || a.index + 1) - (Number(b.r.position) || b.index + 1))
+      .map(({ r }) => ({
+        title: cleanText(String(r.title || '')),
+        url: String(r.url || ''),
+        snippet: cleanText(String(r.snippet || '')),
+        publishedDate: r.date ? String(r.date) : undefined,
+        provider: 'TinyFish',
+      }))
+      .filter((r) => /^https?:\/\//.test(r.url) && r.title);
+
+    if (raw.length === 0) return null;
+
+    const limit = options.maxResults || 5;
+    const budget = options.timeoutMs || 6000;
+    const ctx = rewriteExamQuery(query);
+
+    // Keep the shared dedupe + junk/relevance filtering, but preserve TinyFish's
+    // position order (the API already ranks the official syllabus source first).
+    const results = this.dedupe(raw, limit).filter((r) => isRelevantResult(r, ctx)).slice(0, limit);
+    if (results.length === 0) return null;
+
+    // Fetch real page text for the top results so the model gets facts, not
+    // just snippets — same behaviour as the keyless tier.
+    for (const r of results.slice(0, 3)) {
+      try {
+        const text = await fetchPageText(r.url, Math.min(4000, budget));
+        if (text) r.content = text;
+      } catch { /* snippet still usable */ }
+    }
+
+    const header = `Web search results for "${query}" (provider: TinyFish; fetched ${new Date().toISOString().slice(0, 10)}):\n`;
+    const body = results.map((r) =>
+      `• **${r.title}** [${r.provider}${r.publishedDate ? `; published ${r.publishedDate}` : ''}]\nURL: ${r.url}\nSnippet: ${r.snippet || '(none)'}` +
+      (r.content ? `\nPage text: ${r.content.slice(0, 2500)}` : '')
+    ).join('\n\n');
+
+    return { provider: 'TinyFish', text: header + body, results };
   }
 
   private async tryGeminiGrounding(
