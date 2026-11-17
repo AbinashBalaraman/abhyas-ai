@@ -119,12 +119,12 @@ export default function StudyPlanGenerator() {
               type="text"
               placeholder="e.g. Algebra, Syllogism, Reading Comprehension, Indian Polity, RBI Circulars"
               value={weakAreas}
-              onChange={(e) => setWeakAreas(e.target.value)}
+              onChange={(e) => { setWeakAreas(e.target.value); setWeakAreasFromDashboard(false); }}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-colors"
             />
             {weakAreasFromDashboard && (
               <p className="text-[11px] text-slate-500 mt-1.5">
-                Filled from the weak areas you track on your dashboard — edit as you like.
+                Prefilled from your dashboard weak areas
               </p>
             )}
           </div>

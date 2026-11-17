@@ -256,7 +256,7 @@ export default function FlashcardsPage() {
 
               <button
                 onClick={handleToggleMastered}
-                className={`flex-1 font-semibold text-xs py-3 rounded-xl border transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-lg ${
+                className={`flex-1 min-h-[44px] sm:min-h-0 font-semibold text-xs py-3 rounded-xl border transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-lg ${
                   isMastered
                     ? 'bg-indigo-600/10 border-indigo-500/25 text-indigo-300 hover:bg-slate-900/50'
                     : 'bg-indigo-600 hover:bg-indigo-500 border-indigo-500 text-white shadow-indigo-500/10'
