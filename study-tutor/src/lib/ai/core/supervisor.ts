@@ -8,6 +8,7 @@ import { QuizGeneratorWorker } from '../workers/quizGeneratorWorker';
 import { WebResearchWorker } from '../workers/webResearchWorker';
 import { UnifiedSearchAdapter } from '../search/unifiedSearch';
 import { shouldSearchWeb, WEB_SEARCH_SYSTEM_RULE } from '../search/needSearch';
+import { resolveFollowUpQuestion } from '../search/resolveQuery';
 
 /** Newest-first ordering key for a search result (RSS pubDate / ISO date). */
 function publishedTime(s: WebSource): number {
@@ -104,20 +105,24 @@ export class MasterSupervisorOrchestrator {
     const context = await this.memory.getContext(sessionId, 12, clientProvidedHistory);
     const history = context.history || [];
 
+    // Resolve follow-ups (e.g. "and its syllabus") so search and tools keep the topic.
+    const resolvedQuery = resolveFollowUpQuestion(cleanPrompt, history);
+    const queryForSearch = resolvedQuery.resolved;
+
     // 2b. Current/official information -> real web search BEFORE answering.
     // Stable concept questions skip this entirely (see needSearch.ts).
-    const decision = shouldSearchWeb(cleanPrompt);
+    const decision = shouldSearchWeb(queryForSearch);
 
     // 2. Identify if factual tools should be queried. When the web is being
     // searched, skip the exam-intel worker: its model-generated "notes" are
     // undated projections and must not supply dates for current-info answers.
-    const { workerResults, sources } = await this.executeToolsIfNeeded(cleanPrompt, context, decision.shouldSearch);
+    const { workerResults, sources } = await this.executeToolsIfNeeded(queryForSearch, context, decision.shouldSearch);
 
     let webSources: WebSource[] = [];
     let webText = '';
     if (decision.shouldSearch) {
       try {
-        const searchRes = await UnifiedSearchAdapter.getInstance().search(cleanPrompt, { maxResults: 5 });
+        const searchRes = await UnifiedSearchAdapter.getInstance().search(queryForSearch, { maxResults: 5 });
         // One canonical, newest-first numbered list drives BOTH the model
         // prompt and the UI chips, so a cited [n] always matches a chip.
         webSources = searchRes.results
@@ -133,11 +138,11 @@ export class MasterSupervisorOrchestrator {
     }
 
     // 3. Build Natural Conversational Messages
-    const systemPrompt = this.buildMasterSystemPrompt(workerResults, webSources, webText);
-    
+    const systemPrompt = this.buildMasterSystemPrompt(workerResults, webSources, webText, resolvedQuery);
+
     // Check if the user is asking to solve a preceding problem in this session
     const isSolvingPrecedingProblem = /\b(this problem|solve this|the above|this question|the answer|solve it|show solution|shortcut formula)\b/i.test(cleanPrompt);
-    let effectiveUserPrompt = cleanPrompt;
+    let effectiveUserPrompt = resolvedQuery.inherited ? queryForSearch : cleanPrompt;
 
     if (isSolvingPrecedingProblem) {
       const lastAssistantMsg = history.filter(h => h.role === 'assistant').pop()?.content || '';
@@ -271,7 +276,8 @@ export class MasterSupervisorOrchestrator {
   private buildMasterSystemPrompt(
     workerResults: WorkerResult[],
     webSources: WebSource[] = [],
-    webText = ''
+    webText = '',
+    resolvedQuery?: { resolved: string; topic: string | null; inherited: boolean }
   ): string {
     let verifiedDataBlock = '';
     let activeExamContext = '';
@@ -290,9 +296,13 @@ export class MasterSupervisorOrchestrator {
       ? `\n=== LIVE WEB SEARCH RESULTS (numbered, newest first — cite as [n]) ===\n${webText || buildNumberedWebList(webSources)}\nThese numbered items are the ONLY permitted source of dates, notifications and figures. Cite every current fact as [n] using the numbers above. When items disagree, lead with the newest dated item and name the disagreement in ONE line. Never cite a publisher, website, date or figure that is not in this list; omit missing details instead of filling them from memory.\n`
       : '';
 
+    const inheritedBlock = resolvedQuery?.inherited && resolvedQuery.topic
+      ? `\nINHERITED TOPIC (follow-up): The student's latest message refers to "${resolvedQuery.topic}". Interpret short follow-ups (e.g. "and its syllabus") in that context and answer for that topic.\n`
+      : '';
+
     const today = new Date().toISOString().slice(0, 10);
     return `You are Abhyas AI, an intelligent, empathetic, and highly knowledgeable personal study and competitive exam tutor.
-CURRENT REAL-WORLD DATE: ${today}${activeExamContext}
+CURRENT REAL-WORLD DATE: ${today}${activeExamContext}${inheritedBlock}
 
 === STRICT CONVERSATIONAL GUIDELINES ===
 1. Speak naturally, warmly, and like an expert human mentor. Maintain seamless conversational continuity across long multi-turn chats.
