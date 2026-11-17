@@ -8,6 +8,7 @@ import {
   MenuIcon, XIcon, GraduationCapIcon,
 } from './icons';
 import ModelPicker from './ModelPicker';
+import CreditsBadge from './CreditsBadge';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Home', icon: GraduationCapIcon },
@@ -127,6 +128,14 @@ export default function Sidebar() {
       </nav>
 
       <div className="border-t border-slate-800/60 pt-4 mt-4 space-y-3">
+        <div className="space-y-1.5 px-1">
+          <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+            Credits
+          </label>
+          <CreditsBadge className="w-full justify-start" />
+          <p className="text-[10px] text-slate-600 px-1">20 free credits daily · top up on the account page</p>
+        </div>
+
         <div className="space-y-1.5 px-1">
           <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
             AI Model
