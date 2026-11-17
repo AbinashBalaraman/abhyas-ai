@@ -23,7 +23,11 @@ export const MODEL_CHANGED_EVENT = 'abhyas:modelChanged';
 export function getStoredModel(): string {
   try {
     const saved = localStorage.getItem(MODEL_STORAGE_KEY);
-    if (saved && MODEL_OPTIONS.some((o) => o.value === saved)) return saved;
+    // Live model ids come from /api/models and are not in MODEL_OPTIONS, so
+    // validation is deliberately loose here. ModelPicker checks the saved id
+    // against the live list once it loads and falls back to DEFAULT_MODEL if
+    // that model is no longer available upstream.
+    if (saved && saved.trim() === saved && saved.length > 0) return saved;
   } catch {
     // localStorage unavailable
   }
