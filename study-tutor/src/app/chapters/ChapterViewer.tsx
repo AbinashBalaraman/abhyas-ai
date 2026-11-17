@@ -97,7 +97,7 @@ export default function ChapterViewer({ chapters, subjects }: ChapterViewerProps
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setActiveSubject('All')}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+            className={`px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 inline-flex items-center rounded-full text-xs font-semibold border transition-all cursor-pointer ${
               activeSubject === 'All'
                 ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-500/20'
                 : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
@@ -109,7 +109,7 @@ export default function ChapterViewer({ chapters, subjects }: ChapterViewerProps
             <button
               key={subject}
               onClick={() => setActiveSubject(subject)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+              className={`px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 inline-flex items-center rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                 activeSubject === subject
                   ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-500/20'
                   : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'

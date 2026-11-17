@@ -134,7 +134,7 @@ export default function StudyPlanGenerator() {
             <button
               onClick={handleGenerate}
               disabled={isLoading || !examType}
-              className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-sm h-[42px] rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
+              className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-sm h-[42px] sm:h-[42px] min-h-[44px] rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
             >
               {isLoading ? (
                 <>

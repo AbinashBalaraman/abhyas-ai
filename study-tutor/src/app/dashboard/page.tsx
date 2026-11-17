@@ -240,7 +240,7 @@ export default function Dashboard() {
               <button
                 type="submit"
                 disabled={!newWeakArea.trim()}
-                className="bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-xs px-4 py-2 rounded-xl transition-all cursor-pointer"
+                className="bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-xs px-4 py-2 rounded-xl transition-all cursor-pointer min-h-[44px] sm:min-h-0"
               >
                 Add Gap
               </button>

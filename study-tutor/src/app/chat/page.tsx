@@ -298,7 +298,7 @@ export default function ChatPage() {
           <button
             type="submit"
             disabled={isLoading || !question.trim()}
-            className="bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-lg transition-all cursor-pointer shrink-0"
+            className="bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-lg transition-all cursor-pointer shrink-0 min-h-[44px]"
           >
             {isLoading ? 'Asking…' : 'Ask Tutor'}
           </button>

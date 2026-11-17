@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -10,62 +10,125 @@ import {
 import ModelPicker from './ModelPicker';
 
 const NAV_ITEMS = [
-  { href: '/', icon: GraduationCapIcon, label: 'Home' },
-  { href: '/chat', icon: ChatIcon, label: 'Chat Tutor' },
-  { href: '/chapters', icon: BookIcon, label: 'Chapter Browser' },
-  { href: '/study-plan', icon: CalendarIcon, label: 'Study Plan' },
-  { href: '/flashcards', icon: LayersIcon, label: 'Flashcards' },
-  { href: '/dashboard', icon: ChartIcon, label: 'Dashboard' },
+  { href: '/', label: 'Home', icon: GraduationCapIcon },
+  { href: '/chat', label: 'Ask Tutor', icon: ChatIcon },
+  { href: '/chapters', label: 'Chapters', icon: BookIcon },
+  { href: '/study-plan', label: 'Study Plan', icon: CalendarIcon },
+  { href: '/flashcards', label: 'Flashcards', icon: LayersIcon },
+  { href: '/dashboard', label: 'Progress', icon: ChartIcon },
 ];
 
 export default function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const wasOpenRef = useRef(false);
 
-  // Close mobile drawer on navigation
+  // Close mobile menu on route change
   useEffect(() => {
-    queueMicrotask(() => setMobileOpen(false));
+    setMobileOpen(false);
   }, [pathname]);
 
-  const navContent = (
-    <>
-      <div>
-        <Link href="/" className="flex items-center gap-2 mb-8 px-2">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
-            <GraduationCapIcon className="w-5 h-5" />
-          </div>
-          <span className="text-lg font-bold bg-gradient-to-r from-white via-slate-100 to-indigo-300 bg-clip-text text-transparent">
-            Abhyas AI Tutor
-          </span>
-        </Link>
+  // Focus management, Escape close, and focus trap for mobile menu
+  useEffect(() => {
+    if (mobileOpen) {
+      wasOpenRef.current = true;
+      const panel = panelRef.current;
+      const focusable = panel?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
+      );
+      (focusable && focusable.length > 0 ? focusable[0] : panel)?.focus();
+    } else if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      menuButtonRef.current?.focus();
+    }
+  }, [mobileOpen]);
 
-        <nav className="space-y-1" aria-label="Primary">
-          {NAV_ITEMS.map((item) => {
-            const isActive = pathname === item.href;
-            const Icon = item.icon;
-            return (
-              <a
-                key={item.href}
-                href={item.href}
-                aria-current={isActive ? 'page' : undefined}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                  isActive
-                    ? 'bg-indigo-600/15 text-white shadow-inner border border-indigo-500/20'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/50 border border-transparent'
-                }`}
-              >
-                <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-indigo-400' : 'text-slate-500'}`} />
-                <span>{item.label}</span>
-              </a>
-            );
-          })}
-        </nav>
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMobileOpen(false);
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => !el.hasAttribute('disabled') && el.tabIndex !== -1);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (active === first || !panel.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else {
+        if (active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
+  const isActive = (href: string) => {
+    if (href === '/') return pathname === '/';
+    return pathname.startsWith(href);
+  };
+
+  const navContent = (
+    <div className="flex flex-col h-full">
+      <div className="mb-8">
+        <Link href="/" className="flex items-center gap-2.5 mb-1" onClick={() => setMobileOpen(false)}>
+          <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
+            <GraduationCapIcon className="w-4 h-4" />
+          </div>
+          <span className="font-bold text-slate-100">Abhyas AI Tutor</span>
+        </Link>
+        <p className="text-[11px] text-slate-500 mt-1.5 pl-1">Your AI study companion</p>
       </div>
 
-      <div className="space-y-4 mt-6">
-        <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-3 space-y-1.5">
-          <label htmlFor="sidebar-model" className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-            AI model (OpenRouter)
+      <nav className="flex flex-col gap-0.5 flex-1">
+        {NAV_ITEMS.map((item) => {
+          const active = isActive(item.href);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => setMobileOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                active
+                  ? 'bg-indigo-600/15 text-white shadow-inner shadow-indigo-500/5'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+              }`}
+            >
+              <Icon className={`w-[18px] h-[18px] ${active ? 'text-indigo-400' : 'text-slate-500'}`} />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="border-t border-slate-800/60 pt-4 mt-4 space-y-3">
+        <div className="space-y-1.5 px-1">
+          <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+            AI Model
           </label>
           <ModelPicker id="sidebar-model" />
         </div>
@@ -75,13 +138,13 @@ export default function Sidebar() {
           <p>Next.js 16 + React 19</p>
         </div>
       </div>
-    </>
+    </div>
   );
 
   return (
     <>
       {/* Mobile top bar */}
-      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-slate-900/90 border-b border-slate-800/80 shrink-0">
+      <div className="md:hidden fixed top-0 left-0 right-0 z-40 bg-slate-900/95 border-b border-slate-800 backdrop-blur-md flex items-center justify-between px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
             <GraduationCapIcon className="w-4 h-4" />
@@ -89,29 +152,30 @@ export default function Sidebar() {
           <span className="font-bold text-slate-100">Abhyas AI Tutor</span>
         </Link>
         <button
+          ref={menuButtonRef}
           onClick={() => setMobileOpen(true)}
           aria-label="Open menu"
           aria-expanded={mobileOpen}
-          className="text-slate-300 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition-colors"
+          className="text-slate-300 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition-colors min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
         >
           <MenuIcon className="w-6 h-6" />
         </button>
       </div>
 
-      {/* Mobile drawer */}
+      {/* Mobile menu overlay */}
       {mobileOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex">
-          <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative w-72 max-w-[85vw] bg-slate-900 border-r border-slate-800 p-5 flex flex-col justify-between overflow-y-auto">
-            <div className="flex justify-end -mt-1 -mr-1">
+        <div className="md:hidden fixed inset-0 z-50">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+          <aside
+            ref={panelRef}
+            tabIndex={-1}
+            className="absolute left-0 top-0 bottom-0 w-72 bg-slate-900 border-r border-slate-800 p-5 shadow-2xl animate-slide-in overflow-y-auto outline-none"
+          >
+            <div className="flex justify-end mb-2">
               <button
                 onClick={() => setMobileOpen(false)}
+                className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
                 aria-label="Close menu"
-                className="text-slate-500 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition-colors"
               >
                 <XIcon className="w-5 h-5" />
               </button>
