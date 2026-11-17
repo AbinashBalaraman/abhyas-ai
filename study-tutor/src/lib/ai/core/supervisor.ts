@@ -9,7 +9,8 @@ import { WebResearchWorker } from '../workers/webResearchWorker';
 import { UnifiedSearchAdapter } from '../search/unifiedSearch';
 import { shouldSearchWeb, WEB_SEARCH_SYSTEM_RULE } from '../search/needSearch';
 import { resolveFollowUpQuestion } from '../search/resolveQuery';
-import { guardStatusClaims } from '../search/statusGuard';
+import { detectExamComparison, ExamComparison, resultMatchesSubject } from '../search/examComparison';
+import { guardStatusClaims, buildSearchReturnedNothingFreshAnswer } from '../search/statusGuard';
 
 /** Newest-first ordering key for a search result (RSS pubDate / ISO date). */
 function publishedTime(s: WebSource): number {
@@ -27,34 +28,55 @@ function buildNumberedWebList(sources: WebSource[]): string {
   return sources.map((s) => {
     const date = s.publishedDate?.trim() || 'publication date not stated';
     const key = (s.content || s.snippet || '').slice(0, 1200);
-    return `[${s.citation}] ${s.title}\nPublisher: ${publisherOf(s)}\nPublished: ${date}\nURL: ${s.url}\nKey text: ${key || '(no text available)'}`;
+    const exam = s.examLabel ? `Exam: ${s.examLabel}\n` : '';
+    return `[${s.citation}] ${s.title}\n${exam}Publisher: ${publisherOf(s)}\nPublished: ${date}\nURL: ${s.url}\nKey text: ${key || '(no text available)'}`;
   }).join('\n\n');
 }
 
 /** Show at most 3 chips: prefer the numbered items the answer actually cited
  *  so every [n] in the answer is matchable on screen. Fall back to text
  *  matching for models that ignore the numbering. Citation numbers are kept. */
-function selectShownSources(answer: string, sources: WebSource[]): WebSource[] {
+function selectShownSources(answer: string, sources: WebSource[], comparisonLabels: string[] = []): WebSource[] {
   if (sources.length === 0) return sources;
   const cited = new Set([...answer.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])));
   const byNumber = sources.filter((s) => typeof s.citation === 'number' && cited.has(s.citation));
-  if (byNumber.length) return byNumber.slice(0, 3);
 
-  const text = (answer || '').toLowerCase();
-  const used = sources.filter((s) => {
-    const url = (s.url || '').toLowerCase();
-    let domain = '';
-    try { domain = new URL(s.url).hostname.replace(/^www\./, '').toLowerCase(); } catch { /* ignore */ }
-    const title = (s.title || '').toLowerCase();
-    const head = title.split(/[\s—|,-]+/).filter(Boolean).slice(0, 5).join(' ');
-    const publisher = title.split('—').pop()?.trim() || '';
-    return (url.length > 12 && text.includes(url)) ||
-      (domain.length > 4 && text.includes(domain)) ||
-      (title.length > 12 && text.includes(title.slice(0, 40))) ||
-      (head.length > 12 && text.includes(head)) ||
-      (publisher.length > 3 && text.includes(publisher));
-  });
-  return (used.length ? used : sources).slice(0, 3);
+  let candidates: WebSource[];
+  if (byNumber.length) {
+    candidates = byNumber;
+  } else {
+    const text = (answer || '').toLowerCase();
+    const used = sources.filter((s) => {
+      const url = (s.url || '').toLowerCase();
+      let domain = '';
+      try { domain = new URL(s.url).hostname.replace(/^www\./, '').toLowerCase(); } catch { /* ignore */ }
+      const title = (s.title || '').toLowerCase();
+      const head = title.split(/[\s—|,-]+/).filter(Boolean).slice(0, 5).join(' ');
+      const publisher = title.split('—').pop()?.trim() || '';
+      return (url.length > 12 && text.includes(url)) ||
+        (domain.length > 4 && text.includes(domain)) ||
+        (title.length > 12 && text.includes(title.slice(0, 40))) ||
+        (head.length > 12 && text.includes(head)) ||
+        (publisher.length > 3 && text.includes(publisher));
+    });
+    candidates = used.length ? used : sources;
+  }
+
+  // A comparison answer must show sources for BOTH exams, even if the model
+  // cited only one side. The UI shows up to three chips.
+  if (comparisonLabels.length > 1) {
+    const picked: WebSource[] = [];
+    for (const label of comparisonLabels) {
+      const match = candidates.find(s => s.examLabel === label) || sources.find(s => s.examLabel === label);
+      if (match && !picked.includes(match)) picked.push(match);
+    }
+    for (const s of candidates) {
+      if (picked.length >= 3) break;
+      if (!picked.includes(s)) picked.push(s);
+    }
+    return picked.slice(0, 3);
+  }
+  return candidates.slice(0, 3);
 }
 
 export class MasterSupervisorOrchestrator {
@@ -110,6 +132,10 @@ export class MasterSupervisorOrchestrator {
     const resolvedQuery = resolveFollowUpQuestion(cleanPrompt, history);
     const queryForSearch = resolvedQuery.resolved;
 
+    // A comparison names two exams: each needs its own search, otherwise the
+    // single query string lets one exam dominate the fetched results.
+    const comparison = detectExamComparison(queryForSearch);
+
     // 2b. Current/official information -> real web search BEFORE answering.
     // Stable concept questions skip this entirely (see needSearch.ts).
     const decision = shouldSearchWeb(queryForSearch);
@@ -121,25 +147,64 @@ export class MasterSupervisorOrchestrator {
 
     let webSources: WebSource[] = [];
     let webText = '';
+    let searchFailed = false;
+    const examsWithoutSources: string[] = [];
     if (decision.shouldSearch) {
-      try {
-        const searchRes = await UnifiedSearchAdapter.getInstance().search(queryForSearch, { maxResults: 5 });
-        // One canonical, newest-first numbered list drives BOTH the model
-        // prompt and the UI chips, so a cited [n] always matches a chip.
-        webSources = searchRes.results
-          .filter(r => /^https?:\/\//.test(r.url))
-          .map(r => ({ title: r.title, url: r.url, snippet: r.snippet, provider: r.provider, content: r.content, publishedDate: r.publishedDate }))
-          .sort((a, b) => publishedTime(b) - publishedTime(a))
-          .slice(0, 3)
-          .map((s, i) => ({ ...s, citation: i + 1 }));
+      if (comparison) {
+        // Search each exam separately and interleave balanced, labelled results
+        // into ONE numbered list the model and the UI chips share.
+        const perExam = await Promise.all(comparison.subjects.map(async (subject) => {
+          try {
+            const res = await UnifiedSearchAdapter.getInstance().search(
+              `${subject.label} ${comparison.aspect}`, { maxResults: 5 }
+            );
+            return { subject, results: res.results };
+          } catch (error) {
+            examsWithoutSources.push(subject.label);
+            console.warn(`[supervisor] web search failed for ${subject.label}:`, error instanceof Error ? error.message : error);
+            return { subject, results: [] };
+          }
+        }));
+        const combined: WebSource[] = [];
+        for (const { subject, results } of perExam) {
+          const forExam = results
+            .filter(r => /^https?:\/\//.test(r.url) && resultMatchesSubject(r, subject))
+            .sort((a, b) => publishedTime(b) - publishedTime(a))
+            .slice(0, 2)
+            .map(r => ({
+              title: r.title, url: r.url, snippet: r.snippet, provider: r.provider,
+              content: r.content, publishedDate: r.publishedDate, examLabel: subject.label
+            }));
+          combined.push(...forExam);
+        }
+        webSources = combined.slice(0, 6).map((s, i) => ({ ...s, citation: i + 1 }));
         webText = buildNumberedWebList(webSources);
-      } catch (error) {
-        console.warn('[supervisor] web search failed:', error instanceof Error ? error.message : error);
+        for (const subject of comparison.subjects) {
+          if (!webSources.some(s => s.examLabel === subject.label) && !examsWithoutSources.includes(subject.label)) {
+            examsWithoutSources.push(subject.label);
+          }
+        }
+      } else {
+        try {
+          const searchRes = await UnifiedSearchAdapter.getInstance().search(queryForSearch, { maxResults: 5 });
+          // One canonical, newest-first numbered list drives BOTH the model
+          // prompt and the UI chips, so a cited [n] always matches a chip.
+          webSources = searchRes.results
+            .filter(r => /^https?:\/\//.test(r.url))
+            .map(r => ({ title: r.title, url: r.url, snippet: r.snippet, provider: r.provider, content: r.content, publishedDate: r.publishedDate }))
+            .sort((a, b) => publishedTime(b) - publishedTime(a))
+            .slice(0, 3)
+            .map((s, i) => ({ ...s, citation: i + 1 }));
+          webText = buildNumberedWebList(webSources);
+        } catch (error) {
+          searchFailed = true;
+          console.warn('[supervisor] web search failed:', error instanceof Error ? error.message : error);
+        }
       }
     }
 
     // 3. Build Natural Conversational Messages
-    const systemPrompt = this.buildMasterSystemPrompt(workerResults, webSources, webText, resolvedQuery);
+    const systemPrompt = this.buildMasterSystemPrompt(workerResults, webSources, webText, resolvedQuery, comparison, examsWithoutSources);
 
     // Check if the user is asking to solve a preceding problem in this session
     const isSolvingPrecedingProblem = /\b(this problem|solve this|the above|this question|the answer|solve it|show solution|shortcut formula)\b/i.test(cleanPrompt);
@@ -164,10 +229,33 @@ export class MasterSupervisorOrchestrator {
 
     // Never let the model upgrade an "expected" status into a "declared" one:
     // a status verb survives only if the cited source itself confirms it.
-    const finalResponse = guardStatusClaims(modelResult.text, webSources);
+    let finalResponse = guardStatusClaims(modelResult.text, webSources);
+
+    // A current-information answer must never paper over a failed or empty
+    // search, and must always say when the information was checked. For a
+    // comparison, a half with no sources is stated explicitly, never dropped.
+    if (decision.shouldSearch) {
+      if (searchFailed || webSources.length === 0) {
+        finalResponse = buildSearchReturnedNothingFreshAnswer();
+      } else {
+        if (comparison && examsWithoutSources.length) {
+          const covered = comparison.subjects
+            .filter(s => !examsWithoutSources.includes(s.label))
+            .map(s => s.label);
+          finalResponse += `\n\n_Verification note: I could verify ${covered.join(' and ')} from the search results; I could not verify the ${examsWithoutSources.join(' and ')} half from current sources. Please check that exam's official website._`;
+        }
+        if (!/as of|checked on|updated on|information (?:is )?from|ke hisaab se/i.test(finalResponse)) {
+          const today = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+          finalResponse = `${finalResponse}\n\n_Information checked on ${today}._`;
+        }
+      }
+    }
 
     // Only display sources the answer relied on (max 3), never the whole fetch list.
-    webSources = selectShownSources(finalResponse, webSources);
+    // Comparison answers keep at least one chip per exam so both halves are cited.
+    webSources = selectShownSources(
+      finalResponse, webSources, comparison ? comparison.subjects.map(s => s.label) : []
+    );
 
     // 5. Append Turn to Session Memory (save original cleanPrompt for human readability)
     await this.memory.appendTurn(sessionId, 'user', cleanPrompt);
@@ -281,7 +369,9 @@ export class MasterSupervisorOrchestrator {
     workerResults: WorkerResult[],
     webSources: WebSource[] = [],
     webText = '',
-    resolvedQuery?: { resolved: string; topic: string | null; inherited: boolean }
+    resolvedQuery?: { resolved: string; topic: string | null; inherited: boolean },
+    comparison?: ExamComparison | null,
+    examsWithoutSources: string[] = []
   ): string {
     let verifiedDataBlock = '';
     let activeExamContext = '';

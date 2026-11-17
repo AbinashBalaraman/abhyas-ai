@@ -336,6 +336,16 @@ export class UnifiedSearchAdapter {
     text: string;
     results: NormalizedSearchResult[];
   }> {
+    // QA hooks. The two degraded states this system must handle honestly — a
+    // failed search and an empty result set — cannot be induced from outside,
+    // so they are forced through the environment instead. Off in normal use.
+    if (process.env.SEARCH_FORCE_FAIL === '1') {
+      throw new Error('search_forced_failure');
+    }
+    if (process.env.SEARCH_FORCE_EMPTY === '1') {
+      return { provider: 'ForcedEmpty', text: '', results: [] };
+    }
+
     const geminiKey = process.env.GEMINI_API_KEY || '';
     if (geminiKey) {
       try {
