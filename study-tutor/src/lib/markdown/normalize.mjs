@@ -350,6 +350,26 @@ export function normalizeMarkdown(text) {
     return `\u0000CODE${code.length - 1}\u0000`;
   });
 
+  // Models sometimes emit HTML instead of markdown: "<br>" inside cells and
+  // bullet lists, occasionally <b>/<i>. React shows raw HTML as literal text,
+  // so a student was reading "current affairs<br>• Deep Quant". Convert the
+  // common inline tags. A "<br>" inside a table row must NOT become a newline —
+  // that would split the row — so it becomes a separator there instead.
+  clean = clean
+    .split('\n')
+    .map((line) =>
+      line.includes('|')
+        ? line.replace(/<\s*br\s*\/?\s*>/gi, ' · ')
+        : line.replace(/<\s*br\s*\/?\s*>/gi, '  \n')
+    )
+    .join('\n');
+  clean = clean
+    .replace(/<\s*(b|strong)\s*>/gi, '**')
+    .replace(/<\s*\/\s*(b|strong)\s*>/gi, '**')
+    .replace(/<\s*(i|em)\s*>/gi, '*')
+    .replace(/<\s*\/\s*(i|em)\s*>/gi, '*')
+    .replace(/<\/?\s*(?:u|span|div|p|font|tbody|thead)(?:\s[^>]*)?>/gi, '');
+
   // Smashed table fixes (same-line only; \s* would bridge blank lines).
   clean = clean.replace(/\|[ \t]*\|[ \t]*([^\n|]+)/g, '|\n| $1');
   clean = clean.replace(/(\|[^\n]+\|)[ \t]*\n?[ \t]*(\|[-:\s|]+\|)/g, '$1\n$2');
