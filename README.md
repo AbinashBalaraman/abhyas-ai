@@ -20,12 +20,12 @@ Built with **Next.js 16 + React 19**, a **PostgreSQL** persistence layer, a mult
 
 ## 🌟 Key Features
 
-* 🤖 **Context-Aware AI Tutor (`/chat`)**: Multi-LLM chat tutor with semantic RAG over textbook chapters, live web search grounding fallback, and LaTeX/KaTeX mathematical typesetting.
+* 🤖 **Context-Aware AI Tutor (`/chat`)**: Multi-turn tutoring with bundled textbook and exam references, an offline excerpt mode, and LaTeX/KaTeX typesetting. Study notes are not live official notifications.
 * 📖 **Interactive Chapter Browser (`/chapters`)**: Subject filters, real-time search, and full-featured Markdown reader for comprehensive theory, formula cards, and worked examples.
 * 🃏 **3D Interactive Flashcards (`/flashcards`)**: Flip-card revision decks organized by subject with mastery tracking.
 * 🗺️ **Adaptive Study Planner (`/study-plan`)**: Generates personalized preparation roadmaps based on target exams, daily study hours, and diagnosed weak areas.
 * 📊 **Gamified Analytics Dashboard (`/dashboard`)**: Track completed chapters, weekly study activity, quiz performance, and subject mastery.
-* 🔀 **Multi-Model LLM Routing**: Seamless switching between **Google Gemini 2.5 Flash**, **OpenCode Zen / DeepSeek**, and **Local Ollama (Qwen2.5)**.
+* 🔀 **Multi-Model LLM Routing**: The web tutor can use **Google Gemini** or **OpenCode Zen** with the corresponding provider key. If neither answers, local reference search still works.
 
 ---
 
@@ -51,71 +51,19 @@ The repository includes structured, exam-mapped study material:
 
 ---
 
-## 🏗️ System Architecture
+## Web tutor: quick start
 
-```
-                               ┌─────────────────────────────┐
-                               │   Next.js 16 Client App     │
-                               │  (React 19 + Tailwind v4)   │
-                               └──────────────┬──────────────┘
-                                              │
-                      ┌───────────────────────┴───────────────────────┐
-                      ▼                                               ▼
-       ┌────────────────────────────┐                  ┌────────────────────────────┐
-       │   Next.js Server API       │                  │   PostgreSQL Database      │
-       │   Routes (/api/chat, etc.) │                  │   (chat_history, progress) │
-       └──────────────┬─────────────┘                  └────────────────────────────┘
-                      │
-     ┌────────────────┼──────────────────────────────┐
-     ▼                ▼                              ▼
-┌───────────┐  ┌───────────────┐              ┌───────────────┐
-│ Gemini    │  │ OpenCode Zen  │              │ Local Ollama  │
-│ 2.5 Flash │  │ (DeepSeek/    │              │ (Qwen2.5:3b)  │
-│ + Search  │  │  Mimo Free)   │              │               │
-└───────────┘  └───────────────┘              └───────────────┘
-```
+From the root of a clone, use Node.js 22.18+ and npm:
 
----
-
-## 🚀 Quick Start Guide
-
-### Prerequisites
-* [Node.js](https://nodejs.org/) (v18.0 or higher, v20+ recommended)
-* [PostgreSQL](https://www.postgresql.org/) (v14 or higher)
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/<your-username>/abhyas-ai.git
-cd abhyas-ai
-```
-
-### 2. Configure Environment Variables
-```bash
+```sh
 cd study-tutor
-cp .env.example .env.local
-```
-
-Edit `study-tutor/.env.local` with your configuration:
-```env
-DATABASE_URL="postgresql://postgres:your_password@localhost:5432/study_tutor"
-GEMINI_API_KEY="your_gemini_api_key"
-OPENCODE_ZEN_API_KEY="your_opencode_zen_api_key"
-```
-
-### 3. Install Dependencies & Launch
-```bash
-# In the study-tutor directory
-npm install
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:8000](http://localhost:8000) (or [http://localhost:3000](http://localhost:3000)) in your browser.
+Open [the study tutor](http://localhost:8000/chat). **No account, API key or database is needed to try the local reference mode.** Name a subject such as trigonometry or an exam such as IBPS PO. The interface shows a real excerpt, links to the bundled study guide, and tells you when a model is unavailable. This is not a substitute for the latest official exam notice.
 
-### 4. Build for Production
-```bash
-npm run build
-npm run start
-```
+For generated answers and durable chat, see [tutor configuration, tests and limitations](study-tutor/README.md).
 
 ---
 
@@ -139,7 +87,7 @@ abhyas-ai/
 │   │   ├── components/              # Reusable UI Components (Sidebar, Header)
 │   │   └── lib/                     # Multi-LLM Router (llm.ts), RAG Pipeline (rag.ts), DB Pool (index.ts)
 │   ├── public/                      # Static Assets & Icons
-│   └── .env.example                 # Environment Variables Template
+│   └── migrations/                  # Optional durable chat schema
 ├── static/                          # Static Frontend UI Assets
 ├── main.py                          # Fast Python Microservice / Utility API
 ├── .gitignore                       # Production Multi-layer Git Ignore Rules

@@ -26,56 +26,30 @@ export class MultiTierModelGateway {
     preferredModel: string = 'gemini-flash-lite-latest'
   ): Promise<{ text: string; tierUsed: ModelTier; provider: string }> {
     const geminiKey = process.env.GEMINI_API_KEY || '';
-    const openCodeKey = process.env.OPENCODE_ZEN_API_KEY || process.env.OPENAI_API_KEY || '';
+    const openCodeKey = process.env.OPENCODE_ZEN_API_KEY || '';
 
-    // Keep token footprint clean and fast (compact older turns if they exceed 600 chars)
-    const sanitizedMessages: ChatMessage[] = messages.map((m, idx) => {
-      const isLatest = idx === messages.length - 1;
-      if (isLatest || m.content.length <= 600) return m;
-      return {
-        role: m.role,
-        content: m.content.substring(0, 600) + '...'
-      };
-    });
-
-    // 1. Primary: Lightning-fast Gemini Flash-Lite models (sub-1s latency)
-    if (geminiKey) {
-      const geminiCandidates = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.6-flash'];
-      for (const gm of geminiCandidates) {
+    // Prefer the model selected by the learner, with provider-specific credentials only.
+    const geminiModels = preferredModel === 'gemini-2.5-flash'
+      ? ['gemini-2.5-flash', 'gemini-flash-lite-latest'] : ['gemini-flash-lite-latest', 'gemini-2.5-flash'];
+    const zenModels = [...new Set([
+      ...(preferredModel === 'mimo-v2.5-free' || preferredModel === 'deepseek-v4-flash-free' ? [preferredModel] : []),
+      'nemotron-3.5-lightning-free', 'deepseek-v4-flash-free'
+    ])];
+    const providers = preferredModel === 'mimo-v2.5-free' || preferredModel === 'deepseek-v4-flash-free'
+      ? ['zen', 'gemini'] : ['gemini', 'zen'];
+    for (const provider of providers) {
+      const gemini = provider === 'gemini';
+      const key = gemini ? geminiKey : openCodeKey;
+      if (!key) continue;
+      for (const model of gemini ? geminiModels : zenModels) {
         try {
-          const text = await this.callGeminiDirect(gm, systemPrompt, sanitizedMessages, geminiKey);
-          if (text) {
-            return {
-              text,
-              tierUsed: 'TIER1_GEMINI_LITE',
-              provider: gm
-            };
-          }
-        } catch (e) {
-          // try next model
-        }
+          const text = gemini
+            ? await this.callGeminiDirect(model, systemPrompt, messages, key)
+            : await this.callOpenCode(model, systemPrompt, messages, key);
+          if (text) return {text, tierUsed: gemini ? 'TIER1_GEMINI_LITE' : 'TIER2_OPENCODE', provider:model};
+        } catch { /* Try the next configured model. */ }
       }
     }
-
-    // 2. Secondary: OpenCode Models (Nemotron 3.5 Lightning -> DeepSeek v4)
-    if (openCodeKey) {
-      const openCodeCandidates = ['nemotron-3.5-lightning-free', 'deepseek-v4-flash-free'];
-      for (const om of openCodeCandidates) {
-        try {
-          const text = await this.callOpenCode(om, systemPrompt, sanitizedMessages, openCodeKey);
-          if (text) {
-            return {
-              text,
-              tierUsed: 'TIER2_OPENCODE',
-              provider: om
-            };
-          }
-        } catch (e) {
-          // try next model
-        }
-      }
-    }
-
     // 3. Fallback: Contextual assistance
     const lastUserMsg = messages.filter(m => m.role === 'user').pop()?.content || '';
     return {

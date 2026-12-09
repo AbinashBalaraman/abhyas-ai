@@ -13,7 +13,7 @@ export async function getAnswer(
   question: string,
   model: string = 'deepseek-v4-flash-free',
   chatHistory: Array<{ role: string; content: string }> = [],
-  sessionId: string = 'default'
+  sessionId: string
 ): Promise<{
   response: string;
   sources: Source[];

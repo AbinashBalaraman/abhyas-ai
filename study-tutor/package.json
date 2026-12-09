@@ -6,7 +6,9 @@
     "dev": "next dev -p 8000",
     "build": "next build",
     "start": "next start -p 8000",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test tests/conversation.test.mjs",
+    "test:chat-http": "node --test tests/chat-http.test.mjs"
   },
   "dependencies": {
     "@tavily/core": "^0.7.7",

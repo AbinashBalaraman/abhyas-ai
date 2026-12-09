@@ -3,9 +3,13 @@
 import { useState, useEffect, useRef } from 'react';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
 
+function freshSessionId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export default function ChatPage() {
   const [question, setQuestion] = useState('');
-  const [model, setModel] = useState('deepseek-free');
+  const [model, setModel] = useState('deepseek-v4-flash-free');
   const [sessionId, setSessionId] = useState<string>('');
   const [messages, setMessages] = useState<Array<{
     role: 'user' | 'ai';
@@ -14,13 +18,14 @@ export default function ChatPage() {
   }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const activeSession = useRef('');
 
   // Sync preferred model from localStorage
   useEffect(() => {
-    const savedModel = localStorage.getItem('preferred_model');
-    if (savedModel) {
-      setModel(savedModel);
-    }
+    try {
+      const savedModel = localStorage.getItem('preferred_model');
+      if (savedModel) setModel(savedModel);
+    } catch { /* Storage is optional. */ }
   }, []);
 
   // Initialize unique browser session ID and load session chat history
@@ -29,21 +34,23 @@ export default function ChatPage() {
     try {
       sid = localStorage.getItem('abhyas_session_id') || '';
       if (!sid) {
-        sid = 'sess_' + Math.random().toString(36).substring(2, 11) + '_' + Date.now();
+        sid = freshSessionId();
         localStorage.setItem('abhyas_session_id', sid);
       }
-    } catch (e) {
-      sid = 'sess_' + Date.now();
+    } catch {
+      sid = freshSessionId();
     }
+    activeSession.current = sid;
     setSessionId(sid);
 
+    const abort = new AbortController();
     const fetchHistory = async () => {
       try {
-        const response = await fetch(`/api/chat?sessionId=${encodeURIComponent(sid)}`);
+        const response = await fetch(`/api/chat?sessionId=${encodeURIComponent(sid)}`, {signal:abort.signal});
         if (response.ok) {
           const data = await response.json();
-          if (data.history && data.history.length > 0) {
-            setMessages(data.history);
+          if (data.history && data.history.length > 0 && activeSession.current === sid) {
+            setMessages(current => current.length ? current : data.history);
           }
         }
       } catch (error) {
@@ -51,6 +58,7 @@ export default function ChatPage() {
       }
     };
     fetchHistory();
+    return () => abort.abort();
   }, []);
 
   // Scroll to bottom on new message
@@ -60,7 +68,7 @@ export default function ChatPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!question.trim()) return;
+    if (!question.trim() || isLoading || !sessionId) return;
     
     const userQuestion = question;
     setIsLoading(true);
@@ -71,7 +79,7 @@ export default function ChatPage() {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: userQuestion, model, sessionId, history: messages }),
+        body: JSON.stringify({ question: userQuestion, model, sessionId, history: messages.slice(-12).map(({role, content}) => ({role, content})) }),
       });
       
       const data = await response.json();
@@ -85,10 +93,10 @@ export default function ChatPage() {
       } else {
         throw new Error(data.error || 'Server error');
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       setMessages(prev => [...prev, {
         role: 'ai',
-        content: `❌ Sorry, I encountered an error: ${error.message}. Please try again.`
+        content: `❌ Sorry, I encountered an error: ${error instanceof Error ? error.message : 'Request failed'}. Please try again.`
       }]);
     } finally {
       setIsLoading(false);
@@ -96,11 +104,10 @@ export default function ChatPage() {
   };
 
   const handleClearHistory = async () => {
-    try {
-      const newSid = 'sess_' + Math.random().toString(36).substring(2, 11) + '_' + Date.now();
-      localStorage.setItem('abhyas_session_id', newSid);
-      setSessionId(newSid);
-    } catch (e) {}
+    const newSid = freshSessionId();
+    try { localStorage.setItem('abhyas_session_id', newSid); } catch { /* Session-only mode */ }
+    activeSession.current = newSid;
+    setSessionId(newSid);
     setMessages([]);
   };
 
@@ -112,7 +119,7 @@ export default function ChatPage() {
           <h1 className="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
             AI Study Tutor
           </h1>
-          <p className="text-sm text-slate-400 mt-1">Source-verified exam prep powered by your study guide database</p>
+          <p className="text-sm text-slate-400 mt-1">Study with your tutor and the bundled chapter and exam library</p>
         </div>
         
         <div className="flex items-center gap-3">
@@ -122,18 +129,19 @@ export default function ChatPage() {
               value={model}
               onChange={(e) => {
                 setModel(e.target.value);
-                localStorage.setItem('preferred_model', e.target.value);
+                try { localStorage.setItem('preferred_model', e.target.value); } catch { /* Storage is optional. */ }
               }}
               className="bg-transparent border-none text-sm text-indigo-400 font-medium focus:outline-none cursor-pointer"
             >
-              <option value="deepseek-v4-flash-free" className="bg-slate-950 text-slate-100">Tier 1: DeepSeek v4 Flash (OpenCode)</option>
-              <option value="mimo-v2.5-free" className="bg-slate-950 text-slate-100">Tier 1: Mimo v2.5 Free (OpenCode)</option>
-              <option value="gemini-2.5-flash" className="bg-slate-950 text-slate-100">Tier 2: Google Gemini 2.5 Flash API</option>
+              <option value="deepseek-v4-flash-free" className="bg-slate-950 text-slate-100">DeepSeek v4 Flash (OpenCode)</option>
+              <option value="mimo-v2.5-free" className="bg-slate-950 text-slate-100">Mimo v2.5 Free (OpenCode)</option>
+              <option value="gemini-2.5-flash" className="bg-slate-950 text-slate-100">Google Gemini 2.5 Flash API</option>
             </select>
           </div>
           
           <button
             onClick={handleClearHistory}
+            disabled={isLoading}
             className="text-xs text-slate-500 hover:text-slate-300 transition-colors border border-slate-800 rounded-lg px-2.5 py-1.5"
             title="Clear UI display logs"
           >
@@ -170,7 +178,7 @@ export default function ChatPage() {
                 {msg.role === 'user' ? 'You' : 'AI Tutor'}
               </span>
               <span className="text-slate-600">
-                {msg.role === 'user' ? 'User Question' : 'Source Verified'}
+                {msg.role === 'user' ? 'User Question' : 'Tutor Reply'}
               </span>
             </div>
             
@@ -181,17 +189,21 @@ export default function ChatPage() {
             {msg.sources && msg.sources.length > 0 && (
               <div className="mt-3 pt-2 border-t border-slate-800/30 text-xs">
                 <div className="font-semibold text-slate-400 mb-1 flex items-center gap-1">
-                  📚 Cited Sources:
+                  📚 Study references:
                 </div>
                 <div className="flex flex-wrap gap-1.5 mt-1">
                   {msg.sources.map((source, i) => (
-                    <span
+                    <a
                       key={i}
+                      href={/^(books|syllabus_db)\/[\w.-]+\/[\w.-]+\.md$/.test(source.path)
+                        ? 'https://github.com/AbinashBalaraman/abhyas-ai/blob/main/' + source.path.split('/').map(encodeURIComponent).join('/')
+                        : undefined}
+                      target="_blank" rel="noreferrer"
                       className="bg-slate-805/80 border border-slate-700/50 text-indigo-300 px-2 py-0.5 rounded text-[10px] shadow-sm font-medium"
                       title={source.path}
                     >
                       {source.title.replace('Chapter ', 'Ch.')} ({source.subject})
-                    </span>
+                    </a>
                   ))}
                 </div>
               </div>
@@ -220,6 +232,8 @@ export default function ChatPage() {
         <div className="flex items-center bg-slate-900 border border-slate-800 focus-within:border-indigo-500/50 rounded-xl p-2 shadow-2xl transition-all">
           <input
             type="text"
+            maxLength={6000}
+            aria-label="Question for the tutor"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask a question about syllabus, formulas, or concepts..."
@@ -228,7 +242,7 @@ export default function ChatPage() {
           />
           <button
             type="submit"
-            disabled={isLoading || !question.trim()}
+            disabled={isLoading || !sessionId || !question.trim()}
             className="bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-lg hover:shadow-indigo-500/10 transition-all cursor-pointer flex items-center gap-1"
           >
             <span>Ask Tutor</span>

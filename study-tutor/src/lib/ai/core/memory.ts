@@ -1,3 +1,4 @@
+import { conversationHistory } from './conversation';
 import { getChatHistory, saveChatMessage } from '../../db';
 import { AgentContext, OrchestratorState, Source } from './types';
 
@@ -28,6 +29,25 @@ export class SessionMemoryManager {
     return SessionMemoryManager.instance;
   }
 
+  async transcript(sessionId: string): Promise<MemoryTurn[]> {
+    const persisted = await getChatHistory(sessionId);
+    // A configured DB is the durable record. The in-process fallback is best effort.
+    if (persisted.length) return persisted.map(m => ({
+      role: m.role === 'user' ? 'user' : 'assistant', content: m.content, sources: m.sources
+    }));
+    return this.sessionTurns.get(sessionId) || [];
+  }
+
+  private remember(id: string, turns: MemoryTurn[]) {
+    // Bound fallback storage on long-lived instances as well as per session.
+    this.sessionTurns.delete(id);
+    this.sessionTurns.set(id, turns.slice(-30));
+    if (this.sessionTurns.size > 100) {
+      const oldest = this.sessionTurns.keys().next().value;
+      if (oldest !== undefined) this.sessionTurns.delete(oldest);
+    }
+  }
+
   // 1. Short-Term Conversational Memory (Rolling Context Window)
   async getContext(
     sessionId: string,
@@ -35,33 +55,15 @@ export class SessionMemoryManager {
     clientProvidedHistory: Array<{ role: string; content: string }> = []
   ): Promise<AgentContext> {
     try {
+      // The browser sends the visible transcript. Prefer that branch over a possibly
+      // stale process cache even if it has the same number of turns.
       let turns: MemoryTurn[] = this.sessionTurns.get(sessionId) || [];
-
-      // If in-memory is empty, attempt to seed from client payload or persistent database
-      if (turns.length === 0) {
-        if (clientProvidedHistory && clientProvidedHistory.length > 0) {
-          turns = clientProvidedHistory.map(m => ({
-            role: m.role === 'ai' || m.role === 'assistant' ? 'assistant' : 'user',
-            content: m.content || ''
-          }));
-          this.sessionTurns.set(sessionId, turns);
-        } else {
-          const dbHistory = await getChatHistory(sessionId);
-          if (dbHistory && dbHistory.length > 0) {
-            turns = dbHistory.map(m => ({
-              role: m.role === 'ai' || m.role === 'assistant' ? 'assistant' : 'user',
-              content: m.content || ''
-            }));
-            this.sessionTurns.set(sessionId, turns);
-          }
-        }
-      } else if (clientProvidedHistory && clientProvidedHistory.length > turns.length) {
-        // Client has more recent turns (e.g. from local storage)
-        turns = clientProvidedHistory.map(m => ({
-          role: m.role === 'ai' || m.role === 'assistant' ? 'assistant' : 'user',
-          content: m.content || ''
-        }));
-        this.sessionTurns.set(sessionId, turns);
+      if (clientProvidedHistory.length) {
+        turns = conversationHistory(clientProvidedHistory);
+        if (!this.sessionTurns.has(sessionId)) this.remember(sessionId, turns);
+      } else if (!turns.length) {
+        turns = conversationHistory(await getChatHistory(sessionId));
+        if (turns.length) this.remember(sessionId, turns);
       }
 
       const recentHistory = turns.slice(-windowSize);
@@ -97,8 +99,7 @@ export class SessionMemoryManager {
     // 1. Instant in-memory append (guarantees fast context retention)
     const existing = this.sessionTurns.get(sessionId) || [];
     existing.push({ role: normRole, content, sources });
-    if (existing.length > 30) existing.shift(); // Keep latest 30 turns
-    this.sessionTurns.set(sessionId, existing);
+    this.remember(sessionId, existing);
 
     // 2. Async persistent database write
     try {

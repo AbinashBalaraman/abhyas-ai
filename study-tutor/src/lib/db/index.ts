@@ -119,14 +119,13 @@ export async function searchChapters(query: string): Promise<Chapter[]> {
 }
 
 // Database Helpers for Chat History (Isolated per User Session)
-export async function getChatHistory(sessionId: string = 'default') {
+export async function getChatHistory(sessionId: string) {
+  if (!process.env.DATABASE_URL) return [];
   try {
     const client = await pool.connect();
     try {
       // Strictly isolate chat history by sessionId
-      const query = sessionId === 'default'
-        ? 'SELECT sender, text, sources, timestamp FROM chat_history WHERE session_id = $1 OR session_id IS NULL ORDER BY timestamp ASC'
-        : 'SELECT sender, text, sources, timestamp FROM chat_history WHERE session_id = $1 ORDER BY timestamp ASC';
+      const query = 'SELECT sender, text, sources, timestamp FROM (SELECT sender, text, sources, timestamp FROM chat_history WHERE session_id = $1 ORDER BY timestamp DESC LIMIT 30) recent ORDER BY timestamp ASC';
       const res = await client.query(query, [sessionId]);
       return res.rows.map(row => ({
         role: row.sender === 'user' ? 'user' : 'ai',
@@ -149,19 +148,14 @@ export async function getChatHistory(sessionId: string = 'default') {
   }
 }
 
-export async function saveChatMessage(sender: 'user' | 'ai', text: string, sources: any[] = [], sessionId: string = 'default') {
+export async function saveChatMessage(sender: 'user' | 'ai', text: string, sources: unknown[], sessionId: string) {
+  if (!process.env.DATABASE_URL) return;
   try {
     const client = await pool.connect();
     try {
       await client.query(
         'INSERT INTO chat_history (sender, text, sources, session_id, timestamp) VALUES ($1, $2, $3, $4, NOW())',
         [sender, text, JSON.stringify(sources), sessionId]
-      );
-    } catch (innerErr) {
-      // Fallback if session_id column hasn't been added yet
-      await client.query(
-        'INSERT INTO chat_history (sender, text, sources, timestamp) VALUES ($1, $2, $3, NOW())',
-        [sender, text, JSON.stringify(sources)]
       );
     } finally {
       client.release();

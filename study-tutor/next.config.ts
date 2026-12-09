@@ -4,8 +4,8 @@ import path from "path";
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../"),
   outputFileTracingIncludes: {
-    "/api/**/*": ["../books/**/*", "./books/**/*"],
-    "/**/*": ["../books/**/*", "./books/**/*"]
+    "/api/**/*": ["../books/**/*", "../syllabus_db/**/*.md"],
+    "/**/*": ["../books/**/*", "../syllabus_db/**/*.md"]
   }
 };
 
