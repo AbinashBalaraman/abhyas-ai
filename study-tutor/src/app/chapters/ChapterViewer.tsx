@@ -1,25 +1,28 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import {useStudy,updateStudy} from '@/lib/practice/store';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
 
 interface Chapter {
   id: string;
   title: string;
   subject: string;
-  path: string;
-  contentPath: string;
 }
 
 interface ChapterViewerProps {
   chapters: Chapter[];
   subjects: string[];
+  initialChapter?:string;
 }
 
-export default function ChapterViewer({ chapters, subjects }: ChapterViewerProps) {
+export default function ChapterViewer({ chapters, subjects, initialChapter }: ChapterViewerProps) {
   const [activeSubject, setActiveSubject] = useState('All');
-  const [selectedChapter, setSelectedChapter] = useState<Chapter | null>(null);
+  const state=useStudy();
+  const [selectedChapter, setSelectedChapter] = useState<Chapter | null>(chapters.find(ch=>ch.id===initialChapter)??null);
   const [content, setContent] = useState('');
+  const [loadedId,setLoadedId]=useState('');
   const [isLoadingContent, setIsLoadingContent] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -31,25 +34,26 @@ export default function ChapterViewer({ chapters, subjects }: ChapterViewerProps
     return matchesSubject && matchesSearch;
   });
 
-  const handleChapterClick = async (chapter: Chapter) => {
-    setSelectedChapter(chapter);
-    setIsLoadingContent(true);
-    setContent('');
-    
-    try {
-      const res = await fetch(`/api/chapters/${encodeURIComponent(chapter.id)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setContent(data.content || 'No content available.');
-      } else {
-        setContent('Failed to load chapter content.');
-      }
-    } catch {
-      setContent('Error loading chapter content.');
-    } finally {
-      setIsLoadingContent(false);
+  useEffect(()=>{
+    if(!selectedChapter)return;
+    const ctrl=new AbortController();
+    const id=selectedChapter.id;
+    async function load(){
+      setIsLoadingContent(true);
+      setContent('');
+      try{
+        const r=await fetch('/api/chapters/'+encodeURIComponent(id),{signal:ctrl.signal});
+        if(!r.ok)throw Error();
+        const data=await r.json();
+        if(!ctrl.signal.aborted){setContent(data.content);setLoadedId(id);}
+      }catch{if(!ctrl.signal.aborted){setContent('Unable to open this chapter. Close it and try again.');setLoadedId('');}}
+      finally{if(!ctrl.signal.aborted)setIsLoadingContent(false);}
     }
-  };
+    void load();
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setSelectedChapter(null);};
+    window.addEventListener('keydown',escape);
+    return ()=>{ctrl.abort();window.removeEventListener('keydown',escape);};
+  },[selectedChapter]);
 
   return (
     <>
@@ -93,18 +97,18 @@ export default function ChapterViewer({ chapters, subjects }: ChapterViewerProps
       {/* Chapter Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredChapters.map(chapter => (
-          <div
+          <button type="button"
             key={chapter.id}
-            onClick={() => handleChapterClick(chapter)}
-            className={`bg-slate-900/60 border rounded-xl p-4 cursor-pointer transition-all hover:shadow-lg hover:border-indigo-500/30 ${
+            onClick={() => setSelectedChapter(chapter)}
+            className={`text-left bg-slate-900/60 border rounded-xl p-4 cursor-pointer transition-all hover:shadow-lg hover:border-indigo-500/30 ${
               selectedChapter?.id === chapter.id
                 ? 'border-indigo-500/50 shadow-lg shadow-indigo-500/10'
                 : 'border-slate-800'
             }`}
           >
             <h3 className="font-semibold text-sm text-slate-100 mb-1 line-clamp-2">{chapter.title}</h3>
-            <p className="text-xs text-slate-500">{chapter.subject}</p>
-          </div>
+            <p className="text-xs text-slate-500">{chapter.subject}{state.read.includes(chapter.id)?' · Read':''}</p>
+          </button>
         ))}
       </div>
 
@@ -122,6 +126,7 @@ export default function ChapterViewer({ chapters, subjects }: ChapterViewerProps
           onClick={() => setSelectedChapter(null)}
         >
           <div
+            role="dialog" aria-modal="true" aria-label={selectedChapter.title}
             className="bg-slate-950 border border-slate-800 rounded-2xl max-w-4xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -132,6 +137,7 @@ export default function ChapterViewer({ chapters, subjects }: ChapterViewerProps
                 <p className="text-xs text-indigo-400 mt-0.5">{selectedChapter.subject}</p>
               </div>
               <button
+                aria-label="Close chapter"
                 onClick={() => setSelectedChapter(null)}
                 className="text-slate-500 hover:text-white text-2xl leading-none w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
               >
@@ -139,6 +145,10 @@ export default function ChapterViewer({ chapters, subjects }: ChapterViewerProps
               </button>
             </div>
 
+            {loadedId===selectedChapter.id && !isLoadingContent && <div className="flex flex-wrap gap-3 items-center px-5 py-2 border-b border-slate-800 text-sm">
+              <button className="rounded bg-indigo-800 px-3 py-2" aria-pressed={state.read.includes(selectedChapter.id)} onClick={()=>updateStudy(s=>({...s,read:s.read.includes(selectedChapter.id)?s.read.filter(x=>x!==selectedChapter.id):[...s.read,selectedChapter.id]}))}>{state.read.includes(selectedChapter.id)?'Marked as read':'Mark as read'}</button>
+              <Link href="/dashboard" className="text-indigo-300 underline">My progress</Link>
+            </div>}
             {/* Modal Content */}
             <div className="overflow-y-auto p-6 flex-1">
               {isLoadingContent ? (

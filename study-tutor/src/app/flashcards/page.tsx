@@ -30,10 +30,12 @@ export default function FlashcardsPage() {
 
   // Load mastered card IDs from localStorage
   useEffect(() => {
-    const saved = localStorage.getItem('mastered_flashcards');
+    let saved: string|null = null;
+    try { saved = localStorage.getItem('mastered_flashcards'); } catch { /* Storage unavailable. */ }
     if (saved) {
       try {
-        setMasteredIds(JSON.parse(saved));
+        const parsed: unknown = JSON.parse(saved);
+        setMasteredIds(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []);
       } catch (e) {
         console.error(e);
       }
@@ -94,25 +96,7 @@ export default function FlashcardsPage() {
     }
     
     setMasteredIds(updated);
-    localStorage.setItem('mastered_flashcards', JSON.stringify(updated));
-    
-    // Save to DB progress for dashboard metrics
-    saveProgressToDB(updated.length);
-  };
-
-  const saveProgressToDB = async (count: number) => {
-    try {
-      await fetch('/api/progress', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          key: 'flashcards_mastered',
-          value: count
-        })
-      });
-    } catch (e) {
-      console.warn('Progress save failed:', e);
-    }
+    try { localStorage.setItem('mastered_flashcards', JSON.stringify(updated)); } catch { /* Session only. */ }
   };
 
   const activeCard = flashcards[currentIndex];

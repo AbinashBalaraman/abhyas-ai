@@ -1,12 +1,16 @@
 "use client";
 
 import { useState } from 'react';
+import {useStudy} from '@/lib/practice/store';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
 
 export default function StudyPlanGenerator() {
   const [examType, setExamType] = useState('');
-  const [weakAreas, setWeakAreas] = useState('');
-  const [model, setModel] = useState('deepseek-free');
+  const study=useStudy();
+  const [customWeakAreas, setWeakAreas] = useState<string|null>(null);
+  const weakAreas=customWeakAreas ?? study.weak.join(', ');
+  const [model, setModel] = useState('deepseek-v4-flash-free');
+  const [minutes,setMinutes]=useState(60);
   const [plan, setPlan] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -19,12 +23,12 @@ export default function StudyPlanGenerator() {
       const response = await fetch('/api/study-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ examType, weakAreas, model }),
+        body: JSON.stringify({ examType, weakAreas, model, minutes }),
       });
       
       const data = await response.json();
       if (response.ok) {
-        setPlan(data.plan);
+        setPlan((data.mode==='local'?'**Local starter plan (no AI provider responded).**\n\n':'') + data.plan);
       } else {
         throw new Error(data.error || 'Server error');
       }
@@ -48,6 +52,7 @@ export default function StudyPlanGenerator() {
         
         {/* Input Panel */}
         <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl backdrop-blur-md space-y-5">
+          <label className="block text-sm">Daily study budget <select className="ml-2 bg-slate-800 rounded p-2" value={minutes} onChange={e=>setMinutes(Number(e.target.value))}>{[15,30,45,60,90,120,180,240].map(n=><option key={n} value={n}>{n} minutes</option>)}</select></label>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Exam Dropdown */}
             <div>
@@ -75,11 +80,9 @@ export default function StudyPlanGenerator() {
                 onChange={(e) => setModel(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-850 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
               >
-                <option value="deepseek-free">OpenCode Flash (DeepSeek)</option>
-                <option value="gemini">Google Gemini 2.5 Flash</option>
-                <option value="mimo-free">Mimo v2.5 Free</option>
-                <option value="ollama">Local Ollama (Qwen 2.5)</option>
-                <option value="mistral">Mistral Large (Fallback)</option>
+                <option value="deepseek-v4-flash-free">OpenCode Flash (DeepSeek)</option>
+                <option value="gemini-2.5-flash">Google Gemini 2.5 Flash</option>
+                <option value="mimo-v2.5-free">Mimo v2.5 Free</option>
               </select>
             </div>
 
@@ -112,6 +115,8 @@ export default function StudyPlanGenerator() {
             </label>
             <input
               type="text"
+              maxLength={500}
+              aria-label="Focus topics"
               placeholder="e.g. Algebra, Syllogism, Reading Comprehension, Indian Polity, RBI Circulars"
               value={weakAreas}
               onChange={(e) => setWeakAreas(e.target.value)}

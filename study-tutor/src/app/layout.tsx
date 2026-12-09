@@ -16,9 +16,9 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark bg-slate-950">
       <body className="text-slate-100 bg-slate-950 h-screen overflow-hidden">
-        <div className="flex h-screen w-screen overflow-hidden bg-slate-950">
+        <div className="flex flex-col md:flex-row h-dvh w-full overflow-hidden bg-slate-950">
           <Sidebar />
-          <main className="flex-1 overflow-y-auto bg-slate-950 relative">
+          <main className="min-w-0 min-h-0 flex-1 overflow-y-auto bg-slate-950 relative">
             {children}
           </main>
         </div>

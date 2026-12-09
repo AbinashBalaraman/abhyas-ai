@@ -65,3 +65,22 @@ body {
 .prose-container table tr:last-child td {
   border-bottom: none;
 }
+
+/* Shared, keyboard-friendly layout for the practice and progress surfaces. */
+.workbench { max-width: 48rem; margin: 0 auto; padding: clamp(1rem,4vw,3rem); line-height: 1.6; }
+.workbench h1 { font-size: clamp(1.7rem,4vw,2.6rem); color:#f8fafc; font-weight:750; line-height:1.2; }
+.workbench h2,.workbench legend { font-size:1.2rem; font-weight:650; color:#e2e8f0; }
+.workbench p { color:#cbd5e1; margin:.65rem 0; }
+.workbench .eyebrow { color:#a5b4fc; font-size:.77rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+.workbench .panel { padding:clamp(1rem,3vw,1.65rem); margin-top:1.25rem; background:#101a2d; border:1px solid #334155; border-radius:1rem; }
+.workbench button,.workbench select,.workbench input[type=text] { padding:.6rem .9rem; min-height:44px; background:#1e293b; border:1px solid #475569; border-radius:.55rem; margin:.3rem .4rem .3rem 0; }
+.workbench button:not(:disabled) { cursor:pointer; }
+.workbench .primary { background:#4338ca; border-color:#6366f1; font-weight:650; }
+.workbench button:disabled { opacity:.45; }
+.workbench label:not(.option) { display:block; }
+.workbench .option { display:flex; align-items:center; gap:.65rem; margin:.5rem 0; padding:.7rem; border:1px solid #475569; border-radius:.55rem; }
+.workbench :focus-visible, nav :focus-visible { outline:3px solid #a5b4fc; outline-offset:3px; }
+.workbench a { color:#a5b4fc; text-decoration:underline; text-underline-offset:3px; }
+.workbench .actionline { display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap; }
+.workbench .fineprint { font-size:.85rem; color:#94a3b8; }
+.workbench ul {padding-left:1.1rem;list-style:disc;}

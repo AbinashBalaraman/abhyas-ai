@@ -1,7 +1,8 @@
 import { getChapters } from '@/lib/db';
 import ChapterViewer from './ChapterViewer';
 
-export default async function ChapterBrowser() {
+export default async function ChapterBrowser({searchParams}:{searchParams:Promise<{chapter?:string}>}) {
+  const {chapter} = await searchParams;
   const allChapters = await getChapters();
   const subjects = Array.from(new Set(allChapters.map(ch => ch.subject)));
 
@@ -17,7 +18,7 @@ export default async function ChapterBrowser() {
           </p>
         </div>
         
-        <ChapterViewer chapters={allChapters} subjects={subjects} />
+        <ChapterViewer chapters={allChapters.map(({id,subject,title})=>({id,subject,title}))} subjects={subjects} initialChapter={chapter} />
       </div>
     </div>
   );

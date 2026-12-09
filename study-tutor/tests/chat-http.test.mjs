@@ -31,6 +31,14 @@ test('chat page, offline books + syllabi, same-session recall and isolated new c
     }
     assert.equal(page?.status,200,output);
     assert.match(await page.text(),/Ask Tutor/);
+    assert.match(await (await fetch(base+'/practice')).text(),/Five questions/);
+    assert.equal((await fetch(base+'/api/progress')).status,410);
+    const id='Quantitative_Aptitude/02_Percentage';
+    const chapter=await (await fetch(base+'/api/chapters/'+encodeURIComponent(id))).json();
+    assert.match(chapter.content,/percent/i);
+    const localPlan=await (await fetch(base+'/api/study-plan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({examType:'SSC CGL',minutes:30,weakAreas:'Ratios'})})).json();
+    assert.equal(localPlan.mode,'local');assert.match(localPlan.plan,/30 minutes/);assert.match(localPlan.plan,/Ratios/);
+    assert.equal((await fetch(base+'/api/study-plan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({examType:'SSC CGL',minutes:0})})).status,400);
     const sessionId=randomUUID();
     const ask=body=>fetch(base+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
     assert.equal((await ask({question:'hello'})).status,400);
