@@ -85,3 +85,22 @@ export function parseAttempt(raw:unknown):Attempt|null {
   if(a.answers.length===5 && (typeof a.finished!=='number'||!Number.isSafeInteger(a.finished)||a.finished<a.started))return null;
   return {...checked,answers:[...a.answers],...(a.answers.length===5?{finished:a.finished}: {})};
 }
+
+/** Local evidence only: count at most the latest five graded answers per skill.
+ * One miss is not a trend. No completed sets means no inferred focus. */
+export function suggestedFocus(history: readonly Attempt[]) {
+  const evidence = new Map<Skill, {skill:Skill; tried:number; missed:number}>();
+  for (const attempt of [...history].reverse()) {
+    if (!attempt.finished) continue;
+    for (const row of grade(attempt).reverse()) {
+      const count = evidence.get(row.skill) ?? {skill:row.skill,tried:0,missed:0};
+      if (count.tried >= 5) continue;
+      count.tried += 1;
+      if (!row.correct) count.missed += 1;
+      evidence.set(row.skill, count);
+    }
+  }
+  return [...evidence.values()]
+    .filter(s => s.missed >= 2 && s.missed * 2 >= s.tried)
+    .sort((a,b) => b.missed / b.tried - a.missed / a.tried || b.tried - a.tried || a.skill.localeCompare(b.skill));
+}

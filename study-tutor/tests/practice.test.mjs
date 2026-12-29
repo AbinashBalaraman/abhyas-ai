@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {grade,makeAttempt,questions,skills,skillIds,submit,parseAttempt} from '../src/lib/practice/engine.ts';
+import {grade,makeAttempt,questions,skills,skillIds,suggestedFocus,submit,parseAttempt} from '../src/lib/practice/engine.ts';
 
 function recompute(q) {
  const values=q.prompt.match(/\d+/g).map(Number);
@@ -42,4 +42,18 @@ test('resume reproduces a set; repeated or invalid submissions cannot alter past
 test('discard malformed or corrupt persisted attempts',()=>{
  for(const x of [null,[],{}, {seed:-1,focus:null,started:1,answers:[]},{seed:1,focus:'unknown',started:1,answers:[]},
    {seed:1,focus:null,started:1,answers:[999999]},{seed:1,focus:null,started:1,answers:Array(6).fill(1)}]) assert.equal(parseAttempt(x),null);
+});
+
+test('planner recommendations use collected answers, age out repaired skills and ignore incomplete sets',()=>{
+  function completed(seed,focus,correct){
+    let a=makeAttempt(seed,focus,1000+seed);
+    questions(seed,focus).forEach((q,i)=>{a=submit(a,i,correct.includes(i)?q.answer:q.options.find(v=>v!==q.answer),2000+seed);});
+    return a;
+  }
+  assert.deepEqual(suggestedFocus([]),[]);
+  const missed=completed(1,'ratio',[0]);
+  assert.deepEqual(suggestedFocus([missed]),[{skill:'ratio',missed:4,tried:5}]);
+  assert.deepEqual(suggestedFocus([missed,makeAttempt(2,'profit',100)]),suggestedFocus([missed]));
+  assert.deepEqual(suggestedFocus([missed,completed(3,'ratio',[0,1,2,3,4])]),[]);
+  assert.deepEqual(suggestedFocus([completed(4,'ratio',[0,1,2,3])]),[]);
 });

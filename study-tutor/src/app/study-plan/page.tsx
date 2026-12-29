@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import {useStudy} from '@/lib/practice/store';
+import {skills,suggestedFocus} from '@/lib/practice/engine';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
 
 export default function StudyPlanGenerator() {
@@ -9,6 +10,9 @@ export default function StudyPlanGenerator() {
   const study=useStudy();
   const [customWeakAreas, setWeakAreas] = useState<string|null>(null);
   const weakAreas=customWeakAreas ?? study.weak.join(', ');
+  const suggestions=suggestedFocus(study.history);
+  const [sourceLabel,setSourceLabel]=useState('');
+  const picked=new Set(weakAreas.split(',').map(x=>x.trim().toLowerCase()));
   const [model, setModel] = useState('deepseek-v4-flash-free');
   const [minutes,setMinutes]=useState(60);
   const [plan, setPlan] = useState('');
@@ -19,6 +23,7 @@ export default function StudyPlanGenerator() {
     
     setIsLoading(true);
     setPlan('');
+    setSourceLabel('');
     try {
       const response = await fetch('/api/study-plan', {
         method: 'POST',
@@ -28,6 +33,7 @@ export default function StudyPlanGenerator() {
       
       const data = await response.json();
       if (response.ok) {
+        setSourceLabel(data.mode==='local'?'Local template (no AI)':'AI-generated plan');
         setPlan((data.mode==='local'?'**Local starter plan (no AI provider responded).**\n\n':'') + data.plan);
       } else {
         throw new Error(data.error || 'Server error');
@@ -108,6 +114,18 @@ export default function StudyPlanGenerator() {
             </div>
           </div>
           
+          {suggestions.length>0 && <section aria-label="Practice-based suggestions" className="space-y-2">
+            <h2 className="font-semibold">Suggested from your practice</h2>
+            <p className="text-sm text-slate-400">Based on up to five recent answers per skill in this browser, not an exam score. Choose a topic to include in your plan.</p>
+            {suggestions.map(({skill,missed,tried})=>{
+              const label=skills[skill].label;
+              const next=[weakAreas.trim(),label].filter(Boolean).join(', ');
+              return <div key={skill} className="flex flex-wrap items-center gap-2"><span>{label}: {missed} missed of {tried}</span>
+                <button type="button" className="rounded border px-2 py-1 disabled:opacity-50" aria-label={'Include '+label+' in plan'}
+                  disabled={picked.has(label.toLowerCase()) || next.length>500 || isLoading} onClick={()=>setWeakAreas(next)}>
+                  {picked.has(label.toLowerCase())?'Included':'Add to focus'}</button></div>;
+            })}
+          </section>}
           {/* Weak Areas Input */}
           <div>
             <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
@@ -133,7 +151,7 @@ export default function StudyPlanGenerator() {
                 <span>📋</span> Your 4-Week Custom Roadmap
               </h2>
               <span className="text-xs text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20 font-medium">
-                Generated with {model.toUpperCase()}
+                {sourceLabel}
               </span>
             </div>
             

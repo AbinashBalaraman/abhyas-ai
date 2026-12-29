@@ -20,6 +20,8 @@ Built with **Next.js 16 + React 19**, a **PostgreSQL** persistence layer, a mult
 
 ## 🌟 Key Features
 
+The study planner can suggest weak quantitative skills from completed local practice. It shows the missed/attempted counts for each skill and lets you choose which topics enter the plan. Without a configured AI provider, plans are labelled local templates.
+
 * 🤖 **Context-Aware AI Tutor (`/chat`)**: Multi-turn tutoring with bundled textbook and exam references, an offline excerpt mode, and LaTeX/KaTeX typesetting. Study notes are not live official notifications.
 * 📖 **Interactive Chapter Browser (`/chapters`)**: Subject filters, real-time search, and full-featured Markdown reader for comprehensive theory, formula cards, and worked examples.
 * 🧮 **Practice Lab (`/practice`)**: Five-question quantitative sets with answer explanations, resume after reload, and links from missed skills to chapters and supplementary worksheets.
